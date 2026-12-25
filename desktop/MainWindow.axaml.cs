@@ -209,7 +209,7 @@ public partial class MainWindow : Window
         {
             if (!cancellation.IsCancellationRequested)
             {
-                PreviewLabel.Text = "预览失败，详见设置中的输出日志";
+                PreviewLabel.Text = "预览失败，详见设置中的指令控制台";
                 Report("预览失败 · " + error.Message);
             }
         }
@@ -255,7 +255,9 @@ public partial class MainWindow : Window
         catch (Exception error) { Status.Text = error.Message; Report(error.Message); }
     }
 
-    private void Scan(object? sender, RoutedEventArgs e) =>
+    private void Scan(object? sender, RoutedEventArgs e) => StartScan();
+
+    private void StartScan() =>
         _job = RunJobAsync(cancellation => ScanSourceAsync(GamePath.Text?.Trim() ?? "", cancellation));
 
     private async Task ScanSourceAsync(string source, CancellationToken cancellation)
@@ -312,11 +314,13 @@ public partial class MainWindow : Window
         MarkerPanel.Header = $"标记类名（{_markerClasses.Length}）";
         MarkerPanel.IsVisible = MarkerPanel.IsExpanded = _markerClasses.Length > 0;
         Status.Text = $"已扫描 {result.Scanned} 个关卡，找到 {_markerClasses.Length} 个标记类名。";
-        if (result.Failed > 0) Status.Text += $" {result.Failed} 个关卡解析失败，详见输出日志。";
+        if (result.Failed > 0) Status.Text += $" {result.Failed} 个关卡解析失败，详见指令控制台。";
         Report(Status.Text);
     });
 
-    private void Export(object? sender, RoutedEventArgs e) =>
+    private void Export(object? sender, RoutedEventArgs e) => StartExport();
+
+    private void StartExport() =>
         _job = RunJobAsync(cancellation => ExportResourcesAsync(
             Assets.SelectedItems?.OfType<ResourceAsset>().ToArray() ?? [], null, cancellation));
 
@@ -363,7 +367,7 @@ public partial class MainWindow : Window
             catch (Exception error) { Report($"导出失败 · {asset.Name} · {error.Message}"); }
             finally { DeleteWork(staging); }
         }
-        Status.Text = $"导出结束，成功 {success}/{selected.Length}。详细结果见设置中的输出日志。";
+        Status.Text = $"导出结束，成功 {success}/{selected.Length}。详细结果见设置中的指令控制台。";
         Report(Status.Text);
     }
 

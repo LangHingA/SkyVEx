@@ -86,10 +86,13 @@
     <LayoutTransformControl Grid.Row="4" x:Name="ExportDirectory">
       <Grid Height="72">
     <local:ReferenceArtwork Section="Export" IsHitTestVisible="False"/>
-    <Grid Margin="0,14,0,0" ColumnDefinitions="106,*,60,60" ColumnSpacing="14" VerticalAlignment="Top">
+    <Grid Margin="0,14,0,0" ColumnDefinitions="106,*,108,60,60" ColumnSpacing="14" VerticalAlignment="Top">
       <TextBox Grid.Column="1" x:Name="ExportPath" Classes="reference" AutomationProperties.Name="导出目录"/>
-      <Button Grid.Column="2" Classes="reference" AutomationProperties.Name="浏览导出目录" Click="BrowseExport"/>
-      <Button Grid.Column="3" Classes="reference" AutomationProperties.Name="导出" Click="Export"/>
+      <Button Grid.Column="2" x:Name="OpenExportDirectoryButton" Content="打开目录" Height="30" Padding="0" FontSize="18"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="#2B6293"
+              Foreground="White" Click="OpenExportDirectory" AutomationProperties.Name="打开导出目录"/>
+      <Button Grid.Column="3" Classes="reference" AutomationProperties.Name="浏览导出目录" Click="BrowseExport"/>
+      <Button Grid.Column="4" Classes="reference" AutomationProperties.Name="导出" Click="Export"/>
     </Grid>
       </Grid>
     </LayoutTransformControl>
@@ -237,11 +240,16 @@
           </ScrollViewer>
         </Border>
         <Border Grid.Column="1" Background="#2B6293" Padding="16">
-          <Grid RowDefinitions="Auto,*" RowSpacing="12">
-            <TextBlock Text="输出日志" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
+          <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+            <TextBlock Text="指令控制台" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
             <TextBox Grid.Row="1" x:Name="Log" Text="就绪" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                      Background="#235584" Foreground="#D2E3F2" BorderThickness="0" Padding="12" FontSize="12"
                      VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="输出日志"/>
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox x:Name="ConsoleCommand" Watermark="输入 help 查看可用指令" Background="#235584" Foreground="White"
+                       KeyDown="SubmitConsoleCommandOnEnter" AutomationProperties.Name="控制台指令"/>
+              <Button Grid.Column="1" Content="执行" Classes="preview" Click="SubmitConsoleCommand"/>
+            </Grid>
           </Grid>
         </Border>
       </Grid>
