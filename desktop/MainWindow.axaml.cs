@@ -485,7 +485,7 @@ public partial class MainWindow : Window
         bool settings = !SettingsPage.IsVisible;
         SettingsPage.IsVisible = settings;
         GameDirectory.IsVisible = ExportDirectory.IsVisible = WorkspaceLayout.IsVisible = !settings;
-        StarMark.RenderTransform = new RotateTransform(settings ? -45 : 0);
+        ((RotateTransform)StarMark.RenderTransform!).Angle = settings ? -45 : 0;
         AutomationProperties.SetName(PageSwitch, settings ? "返回主界面" : "打开设置");
         ToolTip.SetTip(PageSwitch, settings ? "返回主界面" : "设置");
         if (settings && !_busy) _job = RunJobAsync(LoadModulesAsync);
