@@ -423,22 +423,21 @@ def _terrain_face_material(faces, mat_ids):
 # ---------------------------------------------------------------------------
 def _find_map_files(map_folder):
     """Return (level_bin, terrain_meshes) inside a map folder."""
-    level_bin = terrain = None
     try:
-        for name in os.listdir(map_folder):
-            full = os.path.join(map_folder, name)
-            if name.endswith(".meshes"):
-                terrain = full
-            elif name.endswith(".bin"):
-                level_bin = full
+        files = {entry.name.lower(): entry.path for entry in sorted(
+            os.scandir(map_folder), key=lambda entry: entry.name) if entry.is_file()}
     except OSError:
-        pass
+        return None, None
+    level_bin = files.get("objects.level.bin") or next(
+        (path for name, path in files.items() if name.endswith(".bin")), None)
+    terrain = files.get("bstbaked.meshes") or next(
+        (path for name, path in files.items() if name.endswith(".meshes")), None)
     return level_bin, terrain
 
 
 def export_single_map(map_folder, mesh_folder, output_base_dir,
                       export_markers, enabled_classes, log_entry,
-                      image_dirs=None):
+                      image_dirs=None, *, mesh_folders=()):
     map_name = os.path.basename(map_folder)
     out_dir = os.path.join(output_base_dir, map_name)
     os.makedirs(out_dir, exist_ok=True)
@@ -513,9 +512,12 @@ def export_single_map(map_folder, mesh_folder, output_base_dir,
     scene.add_material("model", (0.75, 0.73, 0.68))
     loaded = {}
     stats = {"ok": 0, "empty": 0, "missing": 0}
-    if _active_mesh_backend and os.path.isdir(mesh_folder):
+    search_folders = [folder for folder in dict.fromkeys([mesh_folder, *mesh_folders])
+                      if os.path.isdir(folder)]
+    if _active_mesh_backend and search_folders:
         for resource in {i["resource"] for i in instances}:
-            path = find_mesh_file(mesh_folder, resource)
+            path = next((path for folder in search_folders
+                         if (path := find_mesh_file(folder, resource))), None)
             if not path:
                 stats["missing"] += 1
                 continue

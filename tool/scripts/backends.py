@@ -205,8 +205,8 @@ class BstBakeMeshesBackend(MeshesBackend):
                 best_id, best_w = mid, mw
         return best_id
 
-    def __init__(self):
-        self._parse_and_split = None
+    def __init__(self, parse_and_split=None):
+        self._parse_and_split = parse_and_split
         self._has_lz4 = False
         self._loaded = False
 
@@ -218,6 +218,8 @@ class BstBakeMeshesBackend(MeshesBackend):
             import lz4.block
             self._has_lz4 = True
         except ImportError:
+            return
+        if self._parse_and_split is not None:
             return
         try:
             if SCRIPT_DIR not in sys.path:
@@ -380,9 +382,9 @@ class PurePythonMeshesBackend(MeshesBackend):
         "两者输出的顶点数和面数不同。"
     )
 
-    def __init__(self):
-        self._mod = None
-        self._loaded = False
+    def __init__(self, module=None):
+        self._mod = module
+        self._loaded = module is not None
 
     def _load(self):
         if self._loaded:

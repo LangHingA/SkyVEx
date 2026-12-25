@@ -1,0 +1,251 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:SkyVEx.Desktop"
+        x:Class="SkyVEx.Desktop.MainWindow" Title="SkyVEx" Width="1120" Height="630"
+        MinWidth="760" MinHeight="440" UseLayoutRounding="False" Background="#15406A" Foreground="#F3F8FF">
+  <Window.Styles>
+    <Style Selector="Button.reference">
+      <Setter Property="Width" Value="60"/>
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Template">
+        <ControlTemplate><Border Background="Transparent"/></ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TextBox.reference">
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Padding" Value="8,0"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Background" Value="#2B6293"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="18"/>
+    </Style>
+    <Style Selector="TextBox.reference:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="#235584"/>
+      <Setter Property="BorderBrush" Value="#8DB9DE"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="TextBox.reference:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="#2B6293"/>
+    </Style>
+    <Style Selector="Button.preview, ToggleButton.preview">
+      <Setter Property="Background" Value="#235584"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="MinHeight" Value="28"/>
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.pageSwitch">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ComboBox.settings">
+      <Setter Property="Background" Value="#235584"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="16.333333,0">
+    <Viewbox Stretch="Uniform" VerticalAlignment="Top" Margin="-16.333333,0">
+      <Canvas Width="1920" Height="88" ClipToBounds="True">
+        <local:ReferenceArtwork Width="1920" Height="88" Section="Header" IsHitTestVisible="False"/>
+        <Button x:Name="PageSwitch" Classes="pageSwitch" Canvas.Left="1846" Canvas.Top="14" Width="60" Height="60" Click="TogglePage" AutomationProperties.Name="打开设置" ToolTip.Tip="设置">
+        <Path x:Name="StarMark" Width="60" Height="60" Fill="White" IsHitTestVisible="False" RenderTransformOrigin="50%,50%"
+              Data="M0 30C16.57 30 30 16.57 30 0C30 16.57 43.43 30 60 30C43.43 30 30 43.43 30 60C30 43.43 16.57 30 0 30Z">
+          <Path.Effect><DropShadowEffect OffsetX="0" OffsetY="0" BlurRadius="10" Color="White" Opacity="0.8"/></Path.Effect>
+        </Path>
+        </Button>
+      </Canvas>
+    </Viewbox>
+    <LayoutTransformControl Grid.Row="1" x:Name="GameDirectory">
+      <Grid Height="72">
+    <local:ReferenceArtwork Section="Game" IsHitTestVisible="False"/>
+    <Grid Margin="0,28,0,0" ColumnDefinitions="106,*,108,60,60" ColumnSpacing="14" VerticalAlignment="Top">
+      <TextBox Grid.Column="1" x:Name="GamePath" Classes="reference" AutomationProperties.Name="游戏目录"/>
+      <Button Grid.Column="2" Content="APK / ZIP" Height="30" Padding="0" FontSize="18"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="#2B6293"
+              Foreground="White" Click="BrowseArchive" AutomationProperties.Name="打开 APK 或 ZIP"/>
+      <Button Grid.Column="3" Classes="reference" AutomationProperties.Name="浏览游戏目录" Click="BrowseGame"/>
+      <Button Grid.Column="4" Classes="reference" AutomationProperties.Name="扫描" Click="Scan"/>
+    </Grid>
+      </Grid>
+    </LayoutTransformControl>
+    <LayoutTransformControl Grid.Row="4" x:Name="ExportDirectory">
+      <Grid Height="72">
+    <local:ReferenceArtwork Section="Export" IsHitTestVisible="False"/>
+    <Grid Margin="0,14,0,0" ColumnDefinitions="106,*,60,60" ColumnSpacing="14" VerticalAlignment="Top">
+      <TextBox Grid.Column="1" x:Name="ExportPath" Classes="reference" AutomationProperties.Name="导出目录"/>
+      <Button Grid.Column="2" Classes="reference" AutomationProperties.Name="浏览导出目录" Click="BrowseExport"/>
+      <Button Grid.Column="3" Classes="reference" AutomationProperties.Name="导出" Click="Export"/>
+    </Grid>
+      </Grid>
+    </LayoutTransformControl>
+    <Grid Grid.Row="2" x:Name="WorkspaceLayout" SizeChanged="ResizeLibrary" ColumnDefinitions="175,*" ColumnSpacing="8.167">
+      <LayoutTransformControl x:Name="LibraryScale" UseLayoutRounding="False" VerticalAlignment="Top" HorizontalAlignment="Left">
+        <Grid x:Name="LibraryContent" Width="300">
+          <local:ReferenceArtwork x:Name="LibraryArtwork" Section="Library" IsHitTestVisible="False"/>
+          <Grid RowDefinitions="36,7,30,7,30,Auto,29,*" Margin="7,0">
+            <Grid Grid.Row="2" ColumnDefinitions="65,8,65,8,66,8,66">
+              <Button Classes="reference" Width="65" Tag="0" Click="ChooseCategory" AutomationProperties.Name="地形"/>
+              <Button Grid.Column="2" Classes="reference" Width="65" Tag="1" Click="ChooseCategory" AutomationProperties.Name="模型"/>
+              <Button Grid.Column="4" Classes="reference" Width="66" Tag="2" Click="ChooseCategory" AutomationProperties.Name="图片"/>
+              <Button Grid.Column="6" Classes="reference" Width="66" Tag="3" Click="ChooseCategory" AutomationProperties.Name="音频"/>
+            </Grid>
+            <Grid Grid.Row="4" Background="#235584">
+              <TextBox x:Name="Search" Classes="reference" Background="Transparent" AutomationProperties.Name="搜索资源"/>
+              <TextBlock x:Name="SearchHint" Text="搜索资源" FontSize="18" FontWeight="SemiBold" Foreground="#8AB2D3" Margin="7,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            </Grid>
+            <Grid Grid.Row="5" x:Name="GroupBar" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,7,0,0">
+              <ComboBox x:Name="GroupPicker" Classes="settings" FontSize="18" Padding="7,3"
+                        MinHeight="38" AutomationProperties.Name="资源分组"/>
+              <Button Grid.Column="1" x:Name="ExportGroupButton" Classes="preview" Content="整组导出"
+                      Click="ExportGroup" FontSize="16" Padding="7,3" MinHeight="38"
+                      ToolTip.Tip="导出当前组的全部资源，包含搜索结果之外的条目"/>
+            </Grid>
+            <Grid Grid.Row="6" ColumnDefinitions="*,Auto" Margin="7,0" VerticalAlignment="Center">
+              <TextBlock Text="资源列表" FontSize="18" FontWeight="SemiBold" Foreground="#D2E3F2"/>
+              <TextBlock Grid.Column="1" x:Name="AssetCount" FontSize="18" Foreground="#8AB2D3"/>
+            </Grid>
+            <ListBox Grid.Row="7" x:Name="Assets" SelectionMode="Multiple" Background="Transparent" BorderThickness="0" Padding="0" AutomationProperties.Name="资源列表">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="MinHeight" Value="49"/>
+                  <Setter Property="Padding" Value="7,5"/>
+                  <Setter Property="Margin" Value="0,0,0,7"/>
+                  <Setter Property="Background" Value="#235584"/>
+                  <Setter Property="Foreground" Value="White"/>
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+                <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                  <Setter Property="Background" Value="#316C9E"/>
+                </Style>
+                <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                  <Setter Property="Background" Value="#15406A"/>
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Name}" FontSize="20" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding File}" FontSize="14" Foreground="#D2E3F2" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+          <ComboBox x:Name="Categories" IsVisible="False"/>
+        </Grid>
+      </LayoutTransformControl>
+
+      <Grid Grid.Column="1" x:Name="Workspace" ColumnDefinitions="*,179.083" ColumnSpacing="8.167">
+      <Grid RowDefinitions="Auto,*" RowSpacing="9" Background="#2B6293">
+        <StackPanel Spacing="4" Margin="12,10,12,0">
+          <TextBlock x:Name="CategoryTitle" Foreground="#D2E3F2" FontSize="12"/>
+          <TextBlock x:Name="AssetTitle" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
+        </StackPanel>
+        <Grid Grid.Row="1">
+          <local:PreviewSurface x:Name="Preview" Focusable="True"/>
+          <Image x:Name="ImagePreview" IsVisible="False" Stretch="Uniform" Margin="12,40,12,36"/>
+          <StackPanel x:Name="AudioPanel" IsVisible="False" MaxWidth="440" Margin="20,48,20,20" VerticalAlignment="Center" Spacing="10">
+            <Slider x:Name="AudioSeek" Minimum="0" Maximum="1" IsEnabled="False" ValueChanged="AudioSeekChanged" AutomationProperties.Name="播放进度"/>
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,100" ColumnSpacing="8">
+              <Button x:Name="PlayAudio" Classes="preview" Content="播放" Click="ToggleAudio"/>
+              <Button Grid.Column="1" x:Name="StopAudio" Classes="preview" Content="停止" IsEnabled="False" Click="StopAudioPlayback"/>
+              <TextBlock Grid.Column="2" x:Name="AudioTime" Text="0:00 / 0:00" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="3" Text="音量" VerticalAlignment="Center"/>
+              <Slider Grid.Column="4" x:Name="AudioVolume" Minimum="0" Maximum="100" Value="70" ValueChanged="AudioVolumeChanged" AutomationProperties.Name="试听音量"/>
+            </Grid>
+          </StackPanel>
+          <TextBlock x:Name="PreviewLabel" Text="3D 视图" Foreground="White" FontSize="12" Margin="12,12" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"/>
+          <StackPanel x:Name="PreviewTools" Orientation="Horizontal" Spacing="6" Margin="12"
+                      VerticalAlignment="Top" HorizontalAlignment="Right">
+            <ToggleButton Classes="preview" Content="线框" IsCheckedChanged="ToggleWireframe"/>
+            <Button Classes="preview" Content="复位" Click="ResetPreview"/>
+          </StackPanel>
+          <TextBlock x:Name="PreviewHint" Text="中键旋转 · Shift＋中键平移 · 滚轮缩放 · 小键盘 1/3/7 切换视图，. 聚焦" Foreground="#D2E3F2" FontSize="12" Margin="12,12" VerticalAlignment="Bottom" TextWrapping="Wrap" IsHitTestVisible="False"/>
+        </Grid>
+      </Grid>
+      <Border Grid.Column="1" x:Name="Inspector" AutomationProperties.Name="资源信息面板" Background="#2B6293" Padding="12">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="8">
+          <TextBlock Text="资源信息" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+          <TextBlock x:Name="AssetFile" Foreground="#D2E3F2" FontSize="11" TextWrapping="Wrap"/>
+          <Separator Margin="0,4" Background="#5785AC"/>
+          <TextBlock Text="导出设置" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+          <TextBlock x:Name="ExportFormat" Foreground="#D2E3F2" FontSize="11"/>
+          <StackPanel x:Name="ModelOptions">
+            <CheckBox x:Name="IncludeMaterial" Content="包含材质" FontSize="11" MinHeight="28" IsChecked="True"/>
+            <CheckBox x:Name="IncludeTexture" Content="包含纹理" FontSize="11" MinHeight="28"/>
+            <CheckBox x:Name="IncludeMarkers" Content="导出标记" FontSize="11" MinHeight="28"/>
+            <StackPanel x:Name="MarkerOptions" IsVisible="False" Spacing="5">
+              <Button x:Name="ScanMarkers" Classes="preview" Content="扫描标记类名" Click="ScanMarkerClasses"/>
+              <Expander x:Name="MarkerPanel" Header="标记类名" IsVisible="False" HorizontalAlignment="Stretch">
+                <ItemsControl x:Name="MarkerList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <CheckBox Content="{Binding Name}" IsChecked="{Binding Enabled, Mode=TwoWay}"
+                                FontSize="11" MinHeight="26"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Expander>
+            </StackPanel>
+          </StackPanel>
+          <TextBlock x:Name="Status" Text="正在检查解析模块…"
+                     Foreground="#D2E3F2" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
+          <Button x:Name="CancelOperation" Content="取消操作" Classes="preview" IsVisible="False" Click="CancelJob"/>
+        </StackPanel>
+        </ScrollViewer>
+      </Border>
+      </Grid>
+    </Grid>
+    <Grid Grid.Row="1" Grid.RowSpan="4" x:Name="SettingsPage" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12" Margin="0,16.333333,0,16.333333">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="设置" Foreground="White" FontSize="20" FontWeight="SemiBold"/>
+        <Button Grid.Column="1" Content="取消当前操作" Classes="preview" Click="CancelJob" IsVisible="{Binding IsVisible, ElementName=CancelOperation}"/>
+      </Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="280,*" ColumnSpacing="12">
+        <Border Background="#2B6293" Padding="16">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12">
+              <TextBlock Text="解析模块" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock Text="Python 可执行文件" Foreground="#D2E3F2" FontSize="12"/>
+              <TextBox x:Name="PythonPath" Text="python" Foreground="White" Background="#235584" AutomationProperties.Name="Python 可执行文件"/>
+              <Button x:Name="ReloadModules" Content="检查并刷新模块" Classes="preview" Click="RefreshModules"/>
+              <TextBlock Text="地形与关卡几何（.meshes）" Foreground="#D2E3F2" FontSize="12"/>
+              <ComboBox x:Name="TerrainBackend" Classes="settings" AutomationProperties.Name="地形解析模块"/>
+              <Button x:Name="ImportTerrain" Content="导入地形解析脚本…" Classes="preview" Click="ImportTerrainParser"/>
+              <TextBlock Text="独立模型（.mesh）" Foreground="#D2E3F2" FontSize="12" Margin="0,4,0,0"/>
+              <ComboBox x:Name="ModelBackend" Classes="settings" AutomationProperties.Name="模型解析模块"/>
+              <Button x:Name="ImportModel" Content="导入模型解析脚本…" Classes="preview" Click="ImportModelParser"/>
+              <TextBlock Text="从解包后的 GitHub 组件选择可信的 .py 入口，保留同目录依赖。" Foreground="#D2E3F2" FontSize="11" TextWrapping="Wrap"/>
+              <TextBlock x:Name="ModuleStatus" Text="正在检查依赖…" Foreground="#D2E3F2" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <Border Grid.Column="1" Background="#2B6293" Padding="16">
+          <Grid RowDefinitions="Auto,*" RowSpacing="12">
+            <TextBlock Text="输出日志" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
+            <TextBox Grid.Row="1" x:Name="Log" Text="就绪" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                     Background="#235584" Foreground="#D2E3F2" BorderThickness="0" Padding="12" FontSize="12"
+                     VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="输出日志"/>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+
+  </Grid>
+</Window>
