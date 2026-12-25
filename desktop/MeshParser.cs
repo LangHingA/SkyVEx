@@ -3,7 +3,7 @@ using System.Text;
 
 namespace SkyVEx.Desktop;
 
-// C# port of SkyVEx's MIT-licensed tool/scripts/mesh_parser.py (LANGHINGA).
+// Original Python mesh parser and C# adaptation: LANGHINGA (SkyVEx, MIT).
 internal static class MeshParser
 {
     internal const string BackendName = "mesh_parser_csharp";
@@ -181,7 +181,7 @@ internal static class MeshParser
         return bones;
     }
 
-    private static byte[] DecodeLz4(ReadOnlySpan<byte> source, int outputSize)
+    internal static byte[] DecodeLz4(ReadOnlySpan<byte> source, int outputSize, bool requireExactSize = true)
     {
         var output = GC.AllocateUninitializedArray<byte>(outputSize);
         int input = 0, written = 0;
@@ -208,7 +208,11 @@ internal static class MeshParser
             }
             written += length;
         }
-        if (written != outputSize) throw new InvalidDataException("LZ4 解压大小不匹配");
+        if (written != outputSize)
+        {
+            if (requireExactSize) throw new InvalidDataException("LZ4 解压大小不匹配");
+            Array.Resize(ref output, written);
+        }
         return output;
     }
 

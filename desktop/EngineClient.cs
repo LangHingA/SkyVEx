@@ -11,11 +11,12 @@ public sealed record BackendOption(string Name, string Description, bool Availab
 }
 public sealed record BackendCatalog(BackendOption[] Terrain, BackendOption[] Model);
 public sealed record ResourceCatalog(ResourceAsset[] Items, string[] MeshDirs, string[] ImageDirs,
-    string? Diagnostic = null, string? Root = null);
+    string? Diagnostic = null, string? Root = null, string[]? AudioBanks = null);
 public sealed record MarkerScanResult(string[] Classes, int Scanned, int Failed);
 public sealed record PreviewResult(string Path, string Kind);
 public sealed record ExportResult(string[] Files);
-public sealed record MeshGeometry(double[][] Vertices, int[][] Faces, int VertexCount, int FaceCount, double[][]? Colors = null);
+public sealed record MeshGeometry(double[][] Vertices, int[][] Faces, int VertexCount, int FaceCount,
+    double[][]? Colors = null, string? PreviewNote = null);
 
 public sealed class EngineClient
 {
@@ -24,11 +25,12 @@ public sealed class EngineClient
     public async Task<T> RunAsync<T>(string python, Dictionary<string, object?> request, Action<string> log, CancellationToken cancellation)
     {
         string bridge = System.IO.Path.Combine(AppContext.BaseDirectory, "engine", "desktop_bridge.py");
+        string host = OperatingSystem.IsWindows() ? "SkyVEx.Desktop.exe" : "SkyVEx.Desktop";
+        string executable = Path.Combine(AppContext.BaseDirectory, host);
         if (request.GetValueOrDefault("modelBackend") as string == MeshParser.BackendName)
-        {
-            string host = OperatingSystem.IsWindows() ? "SkyVEx.Desktop.exe" : "SkyVEx.Desktop";
-            request["meshWorker"] = Path.Combine(AppContext.BaseDirectory, host);
-        }
+            request["meshWorker"] = executable;
+        if (request.GetValueOrDefault("nativeParsing") is true)
+            request["parserWorker"] = executable;
         var start = new ProcessStartInfo(python.Trim())
         {
             UseShellExecute = false,

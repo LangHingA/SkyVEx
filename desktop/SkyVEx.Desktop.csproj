@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Reference.svg" LogicalName="SkyVEx.Reference.svg" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.9" />
+    <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
     <PackageReference Include="NAudio.WinMM" Version="2.3.0" />
   </ItemGroup>
 </Project>

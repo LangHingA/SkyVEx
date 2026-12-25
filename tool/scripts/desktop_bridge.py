@@ -1,22 +1,26 @@
 """JSON process boundary for the Avalonia desktop client."""
 import contextlib
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import shutil
 import stat
+import subprocess
 import sys
 import traceback
 from zipfile import ZipFile
 
 
-def modules():
+def modules(request):
     import backends
+    from external_backends import discover_backends
+    external = discover_backends(request.get("parserDirectory"))
     return {
         "terrain": [dict(name=k, description=v.description, available=v.is_available())
-                    for k, v in backends.get_meshes_backends().items()],
+                    for k, v in backends.get_meshes_backends().items()] + external["terrain"],
         "model": [dict(name=k, description=v.description, available=v.is_available())
-                  for k, v in backends.get_mesh_backends().items()],
+                  for k, v in backends.get_mesh_backends().items()] + external["model"],
     }
 
 
@@ -26,6 +30,37 @@ def probe_parser(request):
     return dict(name=backend.name, description=backend.description, available=True)
 
 
+def test_parser(request):
+    import backends
+    kind = request["kind"]
+    key = {"terrain": "terrainBackend", "model": "modelBackend"}[kind]
+    if not request.get(key):
+        raise ValueError("未选择解析模块")
+    engine(request, {key})
+    registry = backends.get_meshes_backends if kind == "terrain" else backends.get_mesh_backends
+    backend = registry()[request[key]]
+    asset = request.get("asset")
+    if asset is None:
+        return dict(vertexCount=None, faceCount=None)
+    if kind == "terrain":
+        vertices, faces, _, _ = backend.parse_to_obj_data(asset["path"])
+    else:
+        vertices, _, faces = backend.parse_mesh_file(asset["path"])
+    if not len(vertices) or not len(faces):
+        raise ValueError(f"模块未从样本 {asset['file']} 解析出网格")
+    if any(len(face) != 3 or any(index < 0 or index >= len(vertices) for index in face) for face in faces):
+        raise ValueError(f"样本 {asset['file']} 的解析结果包含无效的网格索引")
+    return dict(vertexCount=len(vertices), faceCount=len(faces))
+
+
+def run_parser(worker, *arguments):
+    result = subprocess.run([worker, *arguments], capture_output=True,
+                            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+    if result.returncode:
+        raise ValueError(result.stderr.decode("utf-8", "replace").strip() or "解析进程失败")
+    return result.stdout
+
+
 def scan(request):
     root = Path(request["path"]).resolve(strict=True)
     if not root.is_dir():
@@ -33,6 +68,7 @@ def scan(request):
     candidates = [root / "data" / "assets", root / "assets", root]
     assets = next(p for p in candidates if p.is_dir())
     items = []
+    audio_banks = []
     inspected_files = 0
     json_files = 0
     for folder, _, files in os.walk(assets, onerror=lambda error: print(error, file=sys.stderr)):
@@ -48,6 +84,9 @@ def scan(request):
                 items.append(dict(name=path.parent.name, file=name, path=str(path), category=0, subsong=0))
                 continue
             if name.lower().endswith(".streams.bank"):
+                if request.get("nativeAudio"):
+                    audio_banks.append(str(path))
+                    continue
                 import audio_export
                 count = audio_export.subsong_count(str(path))
                 for index in range(1, count + 1):
@@ -62,12 +101,13 @@ def scan(request):
     mesh_dirs = sorted({str(Path(a["path"]).parent) for a in items if a["category"] == 1})
     image_dirs = sorted({str(Path(a["path"]).parent) for a in items if a["category"] == 2})
     diagnostic = None
-    if not items:
+    if not items and not audio_banks:
         diagnostic = (f"扫描了 {inspected_files} 个文件，未发现可提取的原始资源。"
                       f"目录中有 {json_files} 个 JSON 文件。提取需要 .meshes、.mesh、.ktx 或 .streams.bank 原文件。")
         print(f"扫描目录: {assets}\n{diagnostic}")
     return dict(items=sorted(items, key=lambda a: (a["category"], a["path"], a["subsong"])),
-                meshDirs=mesh_dirs, imageDirs=image_dirs, diagnostic=diagnostic, root=str(assets))
+                meshDirs=mesh_dirs, imageDirs=image_dirs, diagnostic=diagnostic, root=str(assets),
+                audioBanks=sorted(audio_banks))
 
 
 def engine(request, required):
@@ -87,6 +127,24 @@ def engine(request, required):
             if not filename:
                 raise ValueError("请先在设置中导入解析脚本")
             register(load_backend(filename, kind))
+        elif name.startswith(f"external-{kind}:"):
+            from external_backends import load_directory_backend
+            register(load_directory_backend(request.get("parserDirectory"), name, kind))
+        elif kind == "terrain" and name in ("bstbake_csharp", "geo0_csharp"):
+            class NativeTerrainBackend(backends.MeshesBackend):
+                def is_available(self):
+                    return True
+
+                def parse_to_obj_data(self, path):
+                    operation = "--read-geo" if self.name == "geo0_csharp" else "--read-terrain"
+                    # Keep the sign on coordinates reflected across the X/Z axes.
+                    data = json.loads(run_parser(self.worker, operation, path),
+                                      parse_int=lambda value: -0.0 if value == "-0" else int(value))
+                    return data["vertices"], data["faces"], data["colors"], data["materials"]
+
+            backend = NativeTerrainBackend()
+            backend.name, backend.description, backend.worker = name, "SkyVEx C# 地形解析器", request["parserWorker"]
+            register(backend)
         elif kind == "model" and name == "mesh_parser_csharp":
             from native_mesh_backend import NativeMeshBackend
             register(request["_sessions"].enter_context(NativeMeshBackend(request["meshWorker"])))
@@ -133,8 +191,8 @@ def scan_archive(request):
                 shutil.copyfileobj(original, extracted, 1024 * 1024)
             if index % 256 == 0 or index == len(entries):
                 print(f"已解包 {index}/{len(entries)} 个资源文件")
-    catalog = scan({"path": str(destination)})
-    if not catalog["items"]:
+    catalog = scan({"path": str(destination), "nativeAudio": request.get("nativeAudio")})
+    if not catalog["items"] and not catalog["audioBanks"]:
         raise ValueError(catalog["diagnostic"])
     return catalog
 
@@ -163,10 +221,78 @@ def scan_marker_classes(request):
     return dict(classes=sorted(classes, key=str.casefold), scanned=scanned, failed=failed)
 
 
+def scene_geometry(request):
+    import bintojson
+    exp = engine(request, {"modelBackend"})
+    source = request["asset"]["path"]
+    worker = request.get("parserWorker")
+    level = json.loads(run_parser(worker, "--read-level", source)) if worker else bintojson.parse_bin(source)
+    nodes = level["BSTNodes"]
+    instances, markers = exp.collect_instances(nodes)
+    vertices, faces = [], []
+    loaded = {}
+
+    def add_geometry(points, triangles):
+        offset = len(vertices)
+        vertices.extend(points)
+        faces.extend(tuple(offset + index for index in triangle) for triangle in triangles)
+
+    for instance in instances:
+        resource = instance["resource"]
+        if resource not in loaded:
+            path = next((path for folder in request.get("meshDirs", [])
+                         if (path := exp.find_mesh_file(folder, resource))), None)
+            loaded[resource] = exp.parse_mesh_file(path) if path else ([], [], [])
+        points, _, triangles = loaded[resource]
+        if points and triangles:
+            add_geometry(exp.transform_vertices(points, instance["matrix"]), triangles)
+
+    blob_matrices = []
+    for node in nodes.values():
+        props = node.get("TerrainBlob")
+        if props is None:
+            continue
+        transform = exp._transform_floats(props)
+        if transform is not None and all(math.isfinite(float(value)) for value in transform[:16]):
+            blob_matrices.append(transform)
+    if blob_matrices:
+        # Approximate volume using a unit sphere transformed by the scene node.
+        # The game-generated terrain surface is only available from a baked mesh.
+        segments, bands = 16, 8
+        points = [(0., 1., 0.)]
+        for band in range(1, bands):
+            latitude = math.pi * band / bands
+            for segment in range(segments):
+                longitude = math.tau * segment / segments
+                points.append((math.sin(latitude) * math.cos(longitude), math.cos(latitude),
+                               math.sin(latitude) * math.sin(longitude)))
+        points.append((0., -1., 0.))
+        triangles = []
+        for segment in range(segments):
+            following = (segment + 1) % segments
+            triangles.extend(((0, 1 + following, 1 + segment),
+                              (len(points) - 1, len(points) - 1 - segments + segment,
+                               len(points) - 1 - segments + following)))
+            for band in range(bands - 2):
+                first = 1 + band * segments
+                a, b = first + segment, first + following
+                triangles.extend(((a, b, a + segments), (b, b + segments, a + segments)))
+        for matrix in blob_matrices:
+            add_geometry(exp.transform_vertices(points, matrix), triangles)
+        note = f"{len(blob_matrices)} 个地形体积（近似预览）"
+    elif faces:
+        note = "场景模型预览"
+    else:
+        for marker in markers:
+            add_geometry(*exp.octahedron_marker(marker["x"], marker["y"], marker["z"]))
+        note = "场景标记预览"
+    if not faces:
+        raise ValueError("场景定义中没有可预览的模型、地形体积或标记")
+    return vertices, faces, [], note
+
+
 def geometry(request):
     item = request["asset"]
-    if item["file"].lower() == "objects.level.bin":
-        raise ValueError("此关卡只有场景定义，可导出模型实例和标记。地形预览需要对应的 .meshes 文件。")
     exp = engine(request, {"terrainBackend"} if item["category"] == 0 else {"modelBackend"})
     if item["category"] == 0:
         vertices, faces, colors, _ = exp.parse_meshes_to_obj_data(item["path"])
@@ -183,11 +309,15 @@ def preview(request):
     work = Path(request["work"])
     work.mkdir(parents=True, exist_ok=True)
     if item["category"] < 2:
-        vertices, faces, colors = geometry(request)
+        note = None
+        if item["file"].lower() == "objects.level.bin":
+            vertices, faces, colors, note = scene_geometry(request)
+        else:
+            vertices, faces, colors = geometry(request)
         result = dict(vertices=[vertex[:3] for vertex in vertices],
                       faces=[[int(index) for index in face] for face in faces],
                       colors=[color[:3] for color in colors] if len(colors) == len(vertices) else [],
-                      vertexCount=len(vertices), faceCount=len(faces))
+                      vertexCount=len(vertices), faceCount=len(faces), previewNote=note)
         target = work / "geometry.json"
         target.write_text(json.dumps(result, allow_nan=False), encoding="utf-8")
         return dict(path=str(target), kind="geometry")
@@ -218,11 +348,22 @@ def export(request):
             required.add("terrainBackend")
         exp = engine(request, required)
         log = {}
+        options = {}
+        if worker := request.get("parserWorker"):
+            options["read_level"] = lambda path: json.loads(run_parser(worker, "--read-level", path))
+            def decode_texture(source, target):
+                try:
+                    run_parser(worker, "--decode-texture", source, target)
+                    return True
+                except (OSError, ValueError) as error:
+                    print(f"[WARN] 贴图解码失败: {source} · {error}")
+                    return False
+            options["decode_texture"] = decode_texture
         mesh_dirs = request.get("meshDirs", [])
         ok = exp.export_single_map(str(Path(item["path"]).parent), mesh_dirs[0] if mesh_dirs else "",
                                    str(work), request.get("markers", False), request.get("markerClasses"), log,
                                    image_dirs=request.get("imageDirs", []) if request.get("textures") else None,
-                                   mesh_folders=mesh_dirs[1:])
+                                   mesh_folders=mesh_dirs[1:], **options)
         if not ok or not any(log.get(key, 0) for key in ("terrain_tris", "models_instances", "markers_count")):
             raise ValueError(log.get("error", "地图未产生可导出的几何数据"))
         print(f"地图导出: {log.get('terrain_verts', 0)} 顶点, "
@@ -275,7 +416,8 @@ def main():
     request = json.load(sys.stdin)
     with contextlib.redirect_stdout(sys.stderr), contextlib.ExitStack() as sessions:
         request["_sessions"] = sessions
-        result = {"modules": modules, "probeParser": lambda: probe_parser(request), "scan": lambda: scan(request),
+        result = {"modules": lambda: modules(request), "probeParser": lambda: probe_parser(request),
+                  "testParser": lambda: test_parser(request), "scan": lambda: scan(request),
                   "scanArchive": lambda: scan_archive(request),
                   "scanMarkerClasses": lambda: scan_marker_classes(request),
                   "preview": lambda: preview(request), "export": lambda: export(request)}[request["command"]]()

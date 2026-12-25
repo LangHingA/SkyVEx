@@ -14,6 +14,9 @@ https://github.com/ThatSkyOldServer/SkyBstbake
 Authors: checion (雨人) & Heriel (落秋)
 ================================================================================
 
+The C# adaptation in desktop/TerrainParser.cs was modified for SkyVEx by
+LANGHINGA and retains the upstream authorship and MIT notice.
+
 MIT License
 
 Copyright (c) 2026 ThatSkyOldServer
@@ -42,8 +45,8 @@ https://github.com/Miau0x1/Sky-.bin-reader
 Author: Miau
 ================================================================================
 
-SkyVEx's bintojson.py is an independent implementation informed by Miau's format
-research. No code from this repository is used.
+SkyVEx's bintojson.py and its C# adaptation in desktop/LevelParser.cs are by
+LANGHINGA and informed by Miau's format research.
 
 ================================================================================
 meshes2obj_json.py (.meshes <-> OBJ/JSON converter)
@@ -70,7 +73,8 @@ Author: Arseny Kapoulkine (zeux)
 ================================================================================
 
 SkyVEx ships a prebuilt meshoptimizer shared library at
-_meshopt/lib/meshoptimizer.dll and loads it via ctypes to decode LOD0 terrain.
+_meshopt/lib/meshoptimizer.dll. The Python and C# adapters load it to decode
+compressed terrain vertex and index buffers.
 No meshoptimizer source is included or modified.
 
 MIT License
@@ -102,9 +106,40 @@ Bundled as tool/scripts/_vgmstream/ (vgmstream-cli.exe + its runtime DLLs)
 ================================================================================
 
 SkyVEx shells out to the prebuilt vgmstream-cli to decode FMOD `.streams.bank`
-audio to WAV; audio_export.py only invokes it and contains no vgmstream code.
+audio to WAV. The Python wrapper and its C# adaptation in desktop/AudioDecoder.cs
+were written for SkyVEx by LANGHINGA.
+
 The official Windows build is redistributed unmodified. vgmstream itself is
 under a permissive license; the bundle also ships third-party decoder libraries
 (FFmpeg libraries, libvorbis, libmpg123, libspeex, libatrac9, libcelt,
 libg719_decode) under their own licenses. See tool/scripts/_vgmstream/COPYING
 for the full vgmstream license and the notices covering these libraries.
+
+================================================================================
+BCnEncoder.NET — BC texture decoder used by desktop/TextureDecoder.cs
+https://github.com/Nominom/BCnEncoder.NET
+================================================================================
+
+The C# KTX adapter is by LANGHINGA. BCnEncoder.NET is used under its MIT terms.
+Copyright 2020 Nomi Lakkala
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+BCnEncoder.NET depends on CommunityToolkit.HighPerformance (MIT).
+Copyright © .NET Foundation and Contributors.
+The MIT permission and warranty terms above also apply to that dependency.

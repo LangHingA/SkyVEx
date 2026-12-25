@@ -28,8 +28,11 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        _refreshing = true;
         InitializeComponent();
+        _refreshing = false;
         InitializeAudio();
+        ParserDirectoryPath.Text = ParserModuleDirectory;
         double scale = ReferenceArtwork.DirectoryTextScale;
         GameDirectory.LayoutTransform = new ScaleTransform(scale, scale);
         ExportDirectory.LayoutTransform = new ScaleTransform(scale, scale);
@@ -113,6 +116,8 @@ public partial class MainWindow : Window
         ["modelBackend"] = (ModelBackend.SelectedItem as BackendOption)?.Name,
         ["terrainScript"] = _parserSettings.TerrainScript,
         ["modelScript"] = _parserSettings.ModelScript,
+        ["parserDirectory"] = ParserModuleDirectory,
+        ["nativeParsing"] = !UsePython,
         ["meshDirs"] = _catalog.MeshDirs, ["imageDirs"] = _catalog.ImageDirs,
         ["materials"] = IncludeMaterial.IsChecked == true,
         ["textures"] = IncludeTexture.IsChecked == true && IncludeMaterial.IsChecked == true,
@@ -122,30 +127,25 @@ public partial class MainWindow : Window
 
     private async Task<T> CallAsync<T>(Dictionary<string, object?> request, CancellationToken cancellation)
     {
-        string python = PythonPath.Text?.Trim() ?? "";
-        if (python.Length == 0) throw new InvalidOperationException("请在设置中填写 Python 可执行文件路径");
+        string python = _pythonExecutable ?? throw new InvalidOperationException("系统 PATH 中未找到 Python");
         return await _engine.RunAsync<T>(python, request,
             line => Dispatcher.UIThread.Post(() => Report(line)), cancellation);
     }
 
     private async Task LoadModulesAsync(CancellationToken cancellation)
     {
-        var modules = await CallAsync<BackendCatalog>(Request("modules"), cancellation);
-        BackendOption[] terrain = WithImportedParser(modules.Terrain, "terrain", _parserSettings.TerrainScript);
-        BackendOption[] model = WithImportedParser(
-            [new(MeshParser.BackendName, "内置 C# 模型解析器", true, "模型解析器（C#）"), .. modules.Model],
-            "model", _parserSettings.ModelScript);
-        _refreshing = true;
-        TerrainBackend.ItemsSource = terrain;
-        ModelBackend.ItemsSource = model;
-        TerrainBackend.SelectedItem = terrain.FirstOrDefault(option => option.Name == _parserSettings.TerrainSelected && option.Available)
-            ?? terrain.FirstOrDefault(option => option.Available);
-        ModelBackend.SelectedItem = model.FirstOrDefault(option => option.Name == _parserSettings.ModelSelected && option.Available)
-            ?? model.FirstOrDefault(option => option.Available);
-        _refreshing = false;
-        ModuleStatus.Text = string.Join(Environment.NewLine, terrain.Concat(model)
-            .Select(option => $"{option} · {option.Description}"));
-        Status.Text = "解析模块已就绪，请选择游戏或资源目录并扫描。";
+        _pythonModules = new([], []);
+        try
+        {
+            Directory.CreateDirectory(ParserModuleDirectory);
+            _pythonExecutable = FindPythonOnPath(Environment.GetEnvironmentVariable("PATH"));
+            PythonStatus.Text = _pythonExecutable == null ? "PATH 中未找到 Python" : "已从 PATH 检测到 Python";
+            ToolTip.SetTip(PythonStatus, _pythonExecutable);
+            if (_pythonExecutable != null)
+                _pythonModules = await CallAsync<BackendCatalog>(Request("modules"), cancellation);
+            cancellation.ThrowIfCancellationRequested();
+        }
+        finally { ApplyBackendMode(); }
     }
 
     private async Task ShowAssetAsync()
@@ -186,7 +186,31 @@ public partial class MainWindow : Window
                 ShowMesh(native);
                 return;
             }
-            var result = await CallAsync<PreviewResult>(Request("preview", asset, work), cancellation.Token);
+            if (asset.Category == 0 && !UsePython && !asset.File.Equals("objects.level.bin", StringComparison.OrdinalIgnoreCase))
+            {
+                string? backend = (TerrainBackend.SelectedItem as BackendOption)?.Name;
+                if (backend == null) throw new InvalidOperationException("C# 地形解析器不可用，请检查 meshoptimizer 或切换到 Python");
+                bool geoOnly = backend == TerrainParser.GeometryBackend;
+                var terrain = await Task.Run(() => TerrainParser.Read(asset.Path, geoOnly, cancellation.Token), cancellation.Token);
+                cancellation.Token.ThrowIfCancellationRequested();
+                if (terrain.Vertices.Count == 0 || terrain.Faces.Count == 0)
+                    throw new InvalidDataException("解析结果为空，请检查文件格式和解析模块");
+                ShowMesh(new MeshGeometry(terrain.Vertices.ToArray(), terrain.Faces.ToArray(),
+                    terrain.Vertices.Count, terrain.Faces.Count, terrain.Colors.ToArray()));
+                return;
+            }
+            PreviewResult result;
+            if (asset.Category == 2 && !UsePython)
+            {
+                Directory.CreateDirectory(work);
+                string path = Path.Combine(work, "preview.png");
+                await Task.Run(() => TextureDecoder.Decode(asset.Path, path, cancellation.Token), cancellation.Token);
+                result = new PreviewResult(path, "image");
+            }
+            else
+            {
+                result = await CallAsync<PreviewResult>(Request("preview", asset, work), cancellation.Token);
+            }
             cancellation.Token.ThrowIfCancellationRequested();
             if (result.Kind == "geometry")
             {
@@ -226,6 +250,7 @@ public partial class MainWindow : Window
         Preview.IsVisible = true;
         PreviewLabel.Text = $"{mesh.VertexCount:N0} 顶点 · {mesh.FaceCount:N0} 面";
         if (mesh.FaceCount > mesh.Faces.Length) PreviewLabel.Text += $" · 预览 {mesh.Faces.Length:N0} 面";
+        if (mesh.PreviewNote is { } note) PreviewLabel.Text += $" · {note}";
     }
 
     private async void BrowseGame(object? sender, RoutedEventArgs e) => await PickFolder(GamePath, "选择游戏或资源目录");
@@ -273,7 +298,22 @@ public partial class MainWindow : Window
         {
             var request = Request(archive ? "scanArchive" : "scan", work: work);
             request["path"] = source;
+            request["nativeAudio"] = !UsePython;
             var catalog = await CallAsync<ResourceCatalog>(request, cancellation);
+            if (catalog.AudioBanks is { Length: > 0 } banks)
+            {
+                var items = new List<ResourceAsset>(catalog.Items);
+                foreach (string bank in banks)
+                {
+                    int count = await AudioDecoder.CountAsync(bank, cancellation);
+                    string filename = Path.GetFileName(bank);
+                    for (int index = 1; index <= count; index++)
+                        items.Add(new ResourceAsset($"{filename[..^13]} #{index:000}", filename, bank, 3, index));
+                    if (count == 0) Report($"无法读取音频条目 · {bank}");
+                }
+                catalog = catalog with { Items = items.ToArray() };
+                if (archive && items.Count == 0) throw new IOException("压缩包内没有可识别的音频条目");
+            }
             cancellation.ThrowIfCancellationRequested();
             string? previousArchive = _archiveWork;
             _archiveWork = work;
@@ -298,12 +338,14 @@ public partial class MainWindow : Window
     private void ScanMarkerClasses(object? sender, RoutedEventArgs e) => _job = RunJobAsync(async cancellation =>
     {
         var folders = _catalog.Items.Where(item => item.Category == 0)
-            .Select(item => Path.GetDirectoryName(item.Path)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            .Select(item => Path.GetDirectoryName(item.Path)!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (folders.Length == 0) throw new InvalidOperationException("请先扫描包含关卡的资源目录或压缩包");
         Status.Text = "正在扫描标记类名…";
         var request = Request("scanMarkerClasses");
         request["mapFolders"] = folders;
-        var result = await CallAsync<MarkerScanResult>(request, cancellation);
+        var result = UsePython ? await CallAsync<MarkerScanResult>(request, cancellation)
+            : await Task.Run(() => LevelParser.ScanMarkers(folders,
+                line => Dispatcher.UIThread.Post(() => Report(line)), cancellation), cancellation);
         cancellation.ThrowIfCancellationRequested();
         var previous = _markerClasses?.ToDictionary(marker => marker.Name, marker => marker.Enabled);
         _markerClasses = result.Classes.Select(name => new MarkerClass(name)
@@ -351,9 +393,14 @@ public partial class MainWindow : Window
             {
                 Status.Text = $"正在导出 {index + 1}/{selected.Length} · {asset.Name}";
                 Report(Status.Text);
+                if (!UsePython && asset.Category == 0 && options["terrainBackend"] == null
+                    && !asset.File.Equals("objects.level.bin", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("C# 地形解析器不可用，请检查 meshoptimizer 或切换到 Python");
                 var request = new Dictionary<string, object?>(options) { ["asset"] = asset, ["work"] = staging };
                 var result = asset.Category == 1 && options["modelBackend"] as string == MeshParser.BackendName
                     ? await Task.Run(() => NativeMeshOperations.Export(asset, staging, options["materials"] is true, cancellation), cancellation)
+                    : asset.Category == 2 && !UsePython ? await Task.Run(() => TextureDecoder.Export(asset, staging, cancellation), cancellation)
+                    : asset.Category == 3 && !UsePython ? await AudioDecoder.ExportAsync(asset, staging, cancellation)
                     : await CallAsync<ExportResult>(request, cancellation);
                 cancellation.ThrowIfCancellationRequested();
                 if (result.Files.Length == 0) throw new IOException("没有生成输出文件");
@@ -403,8 +450,9 @@ public partial class MainWindow : Window
     private void SetBusy(bool busy)
     {
         GameDirectory.IsEnabled = ExportDirectory.IsEnabled = !busy;
-        TerrainBackend.IsEnabled = ModelBackend.IsEnabled = PythonPath.IsEnabled = ReloadModules.IsEnabled = !busy;
+        TerrainBackend.IsEnabled = ModelBackend.IsEnabled = ParserMode.IsEnabled = ReloadModules.IsEnabled = !busy;
         ImportTerrain.IsEnabled = ImportModel.IsEnabled = !busy;
+        TestTerrain.IsEnabled = TestModel.IsEnabled = !busy;
         CancelOperation.IsVisible = busy;
         PlayAudio.IsEnabled = !busy;
         MarkerOptions.IsEnabled = IncludeMarkers.IsEnabled = !busy;
@@ -440,6 +488,7 @@ public partial class MainWindow : Window
         StarMark.RenderTransform = new RotateTransform(settings ? -45 : 0);
         AutomationProperties.SetName(PageSwitch, settings ? "返回主界面" : "打开设置");
         ToolTip.SetTip(PageSwitch, settings ? "返回主界面" : "设置");
+        if (settings && !_busy) _job = RunJobAsync(LoadModulesAsync);
     }
 
     private void ResetPreview(object? sender, RoutedEventArgs e) => Preview.Reset();

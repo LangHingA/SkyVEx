@@ -53,10 +53,12 @@ public partial class MainWindow
             string work = Path.Combine(_tempRoot, "audio-" + Guid.NewGuid().ToString("N"));
             try
             {
-                var result = await CallAsync<PreviewResult>(Request("preview", asset, work), cancellation);
+                string path = UsePython
+                    ? (await CallAsync<PreviewResult>(Request("preview", asset, work), cancellation)).Path
+                    : await AudioDecoder.DecodeAsync(asset, work, "preview.wav", cancellation);
                 cancellation.ThrowIfCancellationRequested();
                 if (Assets.SelectedItem as ResourceAsset != asset) return;
-                _audioReader = new WaveFileReader(result.Path);
+                _audioReader = new WaveFileReader(path);
                 _audioWork = work;
                 _audioAsset = asset;
                 StartAudio();

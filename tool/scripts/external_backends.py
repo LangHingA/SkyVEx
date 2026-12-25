@@ -1,12 +1,68 @@
 """Adapt locally imported Python parsers to SkyVEx's existing backend registry."""
+import ast
 from contextlib import contextmanager
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 import inspect
+import os
 import sys
 
 import backends
+
+
+def discover_backends(directory):
+    """List supported Python entry points without running module code."""
+    catalog = {"terrain": [], "model": []}
+    if not directory:
+        return catalog
+    root = Path(directory).resolve()
+    entries = {
+        "terrain": {"parse_to_obj_data", "parse_meshes_to_obj_data", "parse_and_split"},
+        "model": {"parse_mesh_file", "parse_mesh"},
+    }
+    for folder, subfolders, files in os.walk(root, onerror=lambda error: print(error, file=sys.stderr)):
+        parent = Path(folder)
+        subfolders[:] = sorted(name for name in subfolders
+                               if not name.startswith(".") and name != "__pycache__"
+                               and (parent / name).resolve() == parent / name)
+        for filename in sorted(files):
+            path = parent / filename
+            if path.suffix.lower() != ".py" or not path.is_file() or path.is_symlink():
+                continue
+            relative = path.relative_to(root).as_posix()
+            try:
+                nodes = ast.parse(path.read_bytes(), filename=str(path)).body
+            except (OSError, SyntaxError, ValueError) as error:
+                print(f"跳过解析脚本 {relative} · {error}", file=sys.stderr)
+                continue
+            functions = {node.name for node in nodes if isinstance(node, ast.FunctionDef)}
+            level_meshes = any(
+                isinstance(node, ast.ClassDef) and node.name == "LevelMeshes"
+                and any(isinstance(method, ast.FunctionDef) and method.name == "from_file_buffer"
+                        for method in node.body)
+                for node in nodes
+            )
+            for kind, names in entries.items():
+                if names & functions or (kind == "terrain" and level_meshes):
+                    catalog[kind].append(dict(name=f"external-{kind}:{relative}", description=str(path),
+                                              displayName=relative, available=True))
+    return catalog
+
+
+def load_directory_backend(directory, name, kind):
+    if not directory:
+        raise ValueError("解析模块目录未设置")
+    root = Path(directory).resolve()
+    relative = name[len(f"external-{kind}:"):]
+    path = (root / relative).resolve()
+    if root not in path.parents or path.relative_to(root).as_posix() != relative:
+        raise ValueError(f"解析模块路径无效 · {relative}")
+    if not path.is_file():
+        raise ValueError(f"找不到解析模块 · {relative}，请在设置中刷新模块")
+    backend = load_backend(path, kind)
+    backend.name = name
+    return backend
 
 
 @contextmanager
@@ -38,7 +94,8 @@ def load_backend(filename, kind):
     module = module_from_spec(spec)
     sys.modules[spec.name] = module
     with module_directory(path):
-        spec.loader.exec_module(module)
+        # A replacement entry should take effect even if its timestamp and size match the old file.
+        exec(compile(path.read_bytes(), str(path), "exec"), module.__dict__)
 
     if kind == "terrain":
         parse = getattr(module, "parse_to_obj_data", None) or getattr(module, "parse_meshes_to_obj_data", None)

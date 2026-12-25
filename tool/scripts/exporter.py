@@ -302,11 +302,11 @@ def _locate_ktx(image_dirs, tex_name):
     return None
 
 
-def _bake_textures(textures, image_dirs, out_dir):
+def _bake_textures(textures, image_dirs, out_dir, decode_texture=_decode_ktx):
     """Convert the KTX referenced by each unique texture name to PNG.
     Returns {tex_name: relative_png_path}."""
     baked = {}
-    if not (image_dirs and textures and _HAS_KTX):
+    if not (image_dirs and textures) or (decode_texture is _decode_ktx and not _HAS_KTX):
         return baked
     tex_dir = os.path.join(out_dir, "textures")
     os.makedirs(tex_dir, exist_ok=True)
@@ -314,7 +314,7 @@ def _bake_textures(textures, image_dirs, out_dir):
         png_path = os.path.join(tex_dir, f"{tex_name}.png")
         if not os.path.exists(png_path):
             ktx = _locate_ktx(image_dirs, tex_name)
-            if not ktx or not _decode_ktx(ktx, png_path):
+            if not ktx or not decode_texture(ktx, png_path):
                 continue
         if os.path.exists(png_path):
             baked[tex_name] = os.path.join("textures", f"{tex_name}.png")
@@ -437,7 +437,8 @@ def _find_map_files(map_folder):
 
 def export_single_map(map_folder, mesh_folder, output_base_dir,
                       export_markers, enabled_classes, log_entry,
-                      image_dirs=None, *, mesh_folders=()):
+                      image_dirs=None, *, mesh_folders=(), read_level=bintojson.parse_bin,
+                      decode_texture=_decode_ktx):
     map_name = os.path.basename(map_folder)
     out_dir = os.path.join(output_base_dir, map_name)
     os.makedirs(out_dir, exist_ok=True)
@@ -458,7 +459,7 @@ def export_single_map(map_folder, mesh_folder, output_base_dir,
 
     # 1. Parse the level definition straight from the .bin (no temp JSON).
     try:
-        level = bintojson.parse_bin(level_bin)
+        level = read_level(level_bin)
     except Exception as exc:
         log_entry["status"] = "failed"
         log_entry["error"] = f"level.bin 解析失败: {exc}"
@@ -529,7 +530,7 @@ def export_single_map(map_folder, mesh_folder, output_base_dir,
                 stats["empty"] += 1
 
     baked_textures = _bake_textures(
-        {t for t in resource_texture.values()}, image_dirs, out_dir)
+        {t for t in resource_texture.values()}, image_dirs, out_dir, decode_texture)
 
     placed = 0
     for inst in instances:
