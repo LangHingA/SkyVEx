@@ -7,108 +7,95 @@ geometry (OBJ), textures (PNG), and audio (WAV).
 
 [中文](./README-zh.md) | [English](./README.md)
 
-## What this project is
+## Downloads
 
-A self-contained graphical tool for turning Sky game data into open formats:
-maps and models to Wavefront OBJ, textures to PNG, and audio to WAV. The GUI,
-the level→OBJ export engine, the `.bin` and `.mesh` parsers, the 3D preview, the
-texture pipeline and the audio-export orchestration are all **original SkyVEx
-code**. The terrain decoder (`Sky_Bstbake.py`), one optional alternate backend
-(`meshes2obj_json.py`) and the `meshoptimizer` / `vgmstream` binaries are
-third-party, used **unmodified** with their original authorship and licenses
-intact.
+| Edition | Download | Requirements |
+| --- | --- | --- |
+| **2.0.0** | [Windows x64 ZIP](https://github.com/LangHingA/SkyVEx/releases/download/v2.0.0/SkyVEx-2.0.0-windows-x64.zip) | .NET is included. Python on `PATH` is required for scans and parts of map export. |
+| **Legacy 1.0.2** | [Standalone Windows EXE](https://github.com/LangHingA/SkyVEx/releases/download/v1.0.2/SkyVEx.exe) | No separate Python install is required. |
 
-Features:
+[2.0.0 release notes](https://github.com/LangHingA/SkyVEx/releases/tag/v2.0.0)
 
-- **One-click game directory scanning** — point at your game install, auto-discover all maps and mesh files
-- **APK extraction** — open a Sky APK directly and extract game assets without a PC install
-- **Tabbed resource browser** — four-tab layout (Terrain / Models / Images / Audio) with scene-grouped map tree, 4000+ individual meshes grouped by prefix, KTX texture gallery, and FMOD audio banks expandable to their subsongs
-- **3D preview** — real-time OpenGL preview with vertex colors (terrain material blending) and top-down soft lighting; click any map or model to preview
-- **2D image preview** — click any KTX texture in the Images tab to decode and preview (BC1/BC3/BC4/BC5/BC6H/BC7)
-- **Audio preview & export** — expand a bank in the Audio tab and click any subsong to hear it (click again to stop); batch-export all FMOD `.streams.bank` music/SFX to WAV via bundled vgmstream
-- **Per-material terrain export** — terrain OBJ split by material ID with a shared material table (MTL), ready for Blender material assignment
-- **Individual mesh export** — browse and batch-export standalone `.mesh` models (props, characters, items) to OBJ, not just terrain maps
-- **Marker class scanning** — scan marker class names from `.bin` files, pick which marker types to export
-- **Texture extraction** — KTX → PNG with per-format decoding (BC1/BC3/BC4/BC5/BC6H/BC7), UV mapping in OBJ, `map_Kd` material references in MTL
-- **Pluggable backend system** — swap between native and pure-Python parsers at runtime
-- **DPI-aware rendering** — crisp UI on high-DPI / scaled displays
-- **Sky-styled dark theme** — deep navy palette inspired by the game's visual identity
+To install and launch the Windows x64 desktop app with npm, run the following commands.
 
-> **Attribution:** every source file carries a provenance header stating who
-> wrote it, which repository it came from, and under which license. See
-> [NOTICE](./NOTICE) for the third-party licenses.
-
-## Screenshots
-
-| Terrain + 3D preview | Model library |
-|----------------------|---------------|
-| ![Terrain](./docs/ui-terrain.png) | ![Models](./docs/ui-models.png) |
-
-| Texture preview | Audio tab |
-|-----------------|-----------|
-| ![Textures](./docs/ui-textures.png) | ![Audio](./docs/ui-audio.png) |
-
-## Install
-
-**Via npm (Windows, easiest):**
-
-```bash
-npm install -g skyvex
+```sh
+npm install -g skyvex@2.0.0
 skyvex
 ```
 
-This pulls the standalone GUI (no Python needed) and adds a `skyvex` command.
-In mainland China, add a mirror for speed:
-`npm install -g skyvex --registry https://registry.npmmirror.com`
+## SkyVEx 2.0.0
 
-**Or grab the exe:** download `SkyVEx.exe` from the
-[latest release](https://github.com/LangHingA/SkyVEx/releases/latest) and
-run it directly.
+SkyVEx browses locally available Sky assets and exports maps and models to OBJ, KTX textures to PNG, and streamed FMOD audio to WAV.
 
-**Or run from source:** see [Requirements](#requirements) below.
+- Scan a game-resource directory or open an APK/ZIP containing supported assets.
+- Browse terrain, models, textures, and audio. Search by name and export selected items or a whole group.
+- Preview 3D geometry and textures, or listen to audio before exporting.
+- Discover marker classes and choose which ones to include in a map export.
+- Switch between the built-in C# parsers and compatible external Python parsers. Test the selected parser and see the result in the command console.
 
-## Requirements
+### Screenshots
 
-Python 3.8+
+| Terrain | Models |
+| --- | --- |
+| [![Terrain](./docs/v2/terrain.png)](./docs/v2/terrain.png) | [![Models](./docs/v2/models.png)](./docs/v2/models.png) |
+
+| Textures | Audio playback |
+| --- | --- |
+| [![Textures](./docs/v2/textures.png)](./docs/v2/textures.png) | [![Audio playback](./docs/v2/audio.png)](./docs/v2/audio.png) |
+
+| Built-in C# parsers | External Python modules |
+| --- | --- |
+| [![Built-in C# parsers](./docs/v2/settings-csharp.png)](./docs/v2/settings-csharp.png) | [![External Python modules](./docs/v2/settings-python.png)](./docs/v2/settings-python.png) |
+
+### Quick start
+
+1. Extract the entire ZIP and run `SkyVEx.Desktop.exe` from the extracted folder.
+2. Choose a game or resource folder and click **Scan**, or use **APK / ZIP**.
+3. Click a name to preview an asset. Check the assets you want, review the count, choose an output folder and click **Export**. SkyVEx remembers the game and output folders.
+
+### Batch selection
+
+- The current group stays at the top as you scroll. Click its name to collapse it. Its checkbox toggles the entire group, including items hidden by search. **Select all / Deselect all** applies to the current category and filter results.
+- **Ctrl** toggles an item, **Shift** selects a range and **Ctrl + Shift** adds a range. Checked assets stay selected across categories and are exported together.
+
+### Language and environment
+
+SkyVEx starts in the system language. Click the star and type `/lg en` or `/lg cn` in the console to save your preference. You can also use `/language English` or `/language Chinese`. Type `help` to list commands.
+
+Python 3.12 was used to verify the release. SkyVEx detects Python automatically from `PATH`. In Python mode, the legacy terrain and texture decoders can use these optional dependencies:
 
 ```bash
-pip install -r tool/scripts/requirements.txt
-# lz4  Pillow  texture2ddecoder  PyOpenGL
+python -m pip install lz4 Pillow texture2ddecoder
 ```
 
-- `lz4` — **required** for terrain (LOD0) decompression.
-- `Pillow` + `texture2ddecoder` — needed for texture (KTX→PNG) export and 2D image preview.
-- `PyOpenGL` — needed for the 3D preview panel (`PyOpenGL_accelerate` optional).
+### Parser modules
 
-The `meshoptimizer` native decoder used for fine terrain is **shipped prebuilt**
-at `tool/scripts/_meshopt/lib/meshoptimizer.dll` (self-compiled from
-[zeux/meshoptimizer](https://github.com/zeux/meshoptimizer), MIT). It is **not**
-a pip dependency.
+Click the star in the upper-right corner to open Settings. Choose **C#** for the built-in parsers, or choose **Python** to manage external scripts. Browse to a trusted module folder or use **Open Module Folder** to open `tool/scripts` beside the executable. Put compatible `.py` components and their dependencies there, refresh the list, then select and test a terrain or model parser.
 
-Audio export/preview shells out to the prebuilt **vgmstream** CLI shipped at
-`tool/scripts/_vgmstream/` (Windows only). Also not a pip dependency; audio
-playback uses the standard-library `winsound`.
+Some `Objects.level.bin` files contain scene placement and procedural terrain settings without a baked mesh. Their previews can show referenced models, marker positions, or approximate terrain volumes, depending on the data available.
 
-## Usage
+## Legacy edition 1.0.2
 
-### GUI (recommended)
-
-**Windows:** Double-click `SkyVEx.exe` in the project root.
-
-Or run from the command line:
+The legacy Windows build is still available through [the 1.0.2 release](https://github.com/LangHingA/SkyVEx/releases/tag/v1.0.2) or npm:
 
 ```bash
-cd tool/scripts
-python gui.py
+npm install -g skyvex@1.0.2
+skyvex
 ```
 
-1. **Browse** to your game install directory, click **Scan** — or click **APK** to open an APK file directly
-2. Browse resources using tabs: **Terrain** for maps, **Models** for individual meshes, **Images** for KTX textures
-3. Toggle **3D Preview** to preview any map or model with real-time OpenGL rendering; click any image for a 2D preview
-4. Click **Scan Marker Classes** to discover marker types, then toggle markers, textures, and adjust the output directory
-5. Click **Start Export** — exports both selected maps and individual models
+To run the legacy GUI from source, install Python 3.8+ and the dependencies in `tool/scripts/requirements.txt`, then run `python tool/scripts/gui.py`.
 
-### CLI
+### Legacy screenshots
+
+| Terrain + 3D preview | Model library |
+| --- | --- |
+| ![Terrain](./docs/ui-terrain.png) | ![Models](./docs/ui-models.png) |
+
+| Texture preview | Audio tab |
+| --- | --- |
+| ![Textures](./docs/ui-textures.png) | ![Audio](./docs/ui-audio.png) |
+
+## Developer CLI examples
 
 ```bash
 cd tool/scripts
@@ -116,18 +103,18 @@ python bintojson.py Objects.level.bin                        # bin → json
 python Sky_Bstbake.py --unpack BstBaked.meshes --export-obj  # terrain only (upstream tool)
 ```
 
-Map/model export is driven by the GUI; the engine lives in `exporter.py` and is
-imported by `gui.py` rather than run standalone.
+Use the desktop or legacy GUI for complete map and model exports. Both call the
+scene export pipeline in `exporter.py`.
 
 ## File structure
 
 ```
-SkyVEx.exe                         # Windows launcher (build from SkyVEx.py)
-SkyVEx.py                          # Launcher entry point
-│
+desktop/                           # Avalonia UI and C# parsers
+SkyVEx.py                          # Legacy launcher
 tool/scripts/
 │  [Original — LANGHINGA]
-├── gui.py                     # GUI frontend & texture pipeline
+├── desktop_bridge.py          # Desktop-to-Python bridge
+├── gui.py                     # Legacy GUI frontend and texture pipeline
 ├── exporter.py                # Level → OBJ/MTL assembly engine
 ├── backends.py                # Pluggable backend registry
 ├── mesh_parser.py             # Pure-Python .mesh parser (all versions)
@@ -144,8 +131,7 @@ tool/scripts/
 └── _vgmstream/                # vgmstream-cli.exe + runtime DLLs (audio decode)
 ```
 
-Every script file begins with a provenance header. See [NOTICE](./NOTICE) for
-third-party license details.
+See [NOTICE](./NOTICE) for upstream authorship and third-party licenses.
 
 ## Third-party files
 
@@ -169,12 +155,14 @@ Windows CLI build (vgmstream-cli.exe + its decoder DLLs). See
 |------|-------------|
 | Terrain | Ground mesh split by material ID, shared MTL material table, vertex colors and AO |
 | Models (in-map) | Scene objects with per-instance transforms applied, X/Z-flipped for Blender |
-| Models (standalone) | Individual `.mesh` files exported to `Meshes/` subfolder with UVs |
+| Models (standalone) | Individual `.mesh` models exported as OBJ with UVs |
 | Markers | Small octahedron pins at interaction points (optional), colored per class |
 | Textures | PNG files + `map_Kd` material references (optional) |
-| Audio | WAV per subsong under `Audio/<bank>/<index>_<stream name>.wav` (optional) |
+| Audio | WAV per selected bank entry |
 
 ## How it works (format internals)
+
+The format notes below reference the original Python implementations. SkyVEx also includes C# parsers and uses the same asset formats.
 
 SkyVEx reads several kinds of files. All parsing is done from the raw bytes; the
 layouts below were recovered by inspection and cross-checked against public
@@ -268,7 +256,22 @@ batch-exports every subsong to `Audio/<bank>/<index>_<stream name>.wav`
 | `.meshes` LOD0 | `file_version ≥ 55` | baked terrain, material colors |
 | `.meshes` GEO0 | `0x3C` / `0x3D` | meshopt geometry, no colors |
 
-## Building the exe
+## Building from source
+
+For the Avalonia desktop application, install the .NET 9 SDK and build from the repository root:
+
+```bash
+dotnet build desktop/SkyVEx.Desktop.csproj -c Release
+```
+
+To publish a self-contained Windows x64 application folder:
+
+```bash
+dotnet publish desktop/SkyVEx.Desktop.csproj -c Release -r win-x64 --self-contained true
+```
+
+### Legacy EXE
+
 
 The released `SkyVEx.exe` is a **standalone one-file bundle** (no Python needed
 on the target machine), built with [PyInstaller](https://pyinstaller.org/) from
@@ -291,19 +294,20 @@ that variant still needs Python installed on the target machine.
 
 ## Troubleshooting
 
-| Problem | Fix |
-|---------|-----|
-| `lz4` not found | `pip install lz4` (required for terrain) |
-| Terrain 0 vertices | Ensure `_meshopt/lib/meshoptimizer.dll` is present and `lz4` installed |
-| Models missing | Need `.mesh` files extracted from the game's `Data/Meshes/Bin` |
-| Texture export fails | `pip install texture2ddecoder Pillow` |
-| 3D preview not available | `pip install PyOpenGL` |
+| Problem | What to check |
+| --- | --- |
+| SkyVEx cannot find Python | Run `python --version` in a new terminal. Add Python to `PATH` if needed, then restart SkyVEx. |
+| An external parser does not appear | Choose Python mode, use **Open Module Folder** to check the location, and refresh the list. |
+| A parser loads but preview fails | Test the selected parser with a resource of the same type. Settings shows the result in the command console. |
+| No assets were found | Select a folder or archive containing supported resource files such as `.meshes`, `.mesh`, `.ktx`, or `.streams.bank`. |
+| A Python decoder reports a missing dependency | Install the optional terrain or texture dependencies listed under Quick start. |
 
 ## Credits
 
 - **GUI, export engine, `.bin`/`.mesh` parsers, 3D preview, texture pipeline, audio export, backend system** — LANGHINGA (this project's original code).
 - **Terrain decoder** `Sky_Bstbake.py` — checion (雨人) & Heriel (落秋), [ThatSkyOldServer/SkyBstbake](https://github.com/ThatSkyOldServer/SkyBstbake) (MIT).
 - **Optional `.meshes` backend** `meshes2obj_json.py` — 县小威 (XiaoWei), port of [that-sky-project](https://github.com/that-sky-project/that-sky-level) (LGPL-2.1).
+- **C# texture decoding** — [BCnEncoder.NET](https://github.com/Nominom/BCnEncoder.NET) by Nomi Lakkala.
 - **Native decoder** `meshoptimizer.dll` — [Arseny Kapoulkine (zeux)](https://github.com/zeux/meshoptimizer) (MIT).
 - **Audio decoder** `vgmstream-cli` — [vgmstream](https://github.com/vgmstream/vgmstream) (official Windows build, bundled unmodified).
 - **Format references (public byte layouts, no code):** Miau — [Sky-.bin-reader](https://github.com/Miau0x1/Sky-.bin-reader); kfhammond — [SkyModelViewer](https://github.com/kfhammond/SkyModelViewer).

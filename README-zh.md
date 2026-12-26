@@ -6,101 +6,95 @@
 
 [中文](./README-zh.md) | [English](./README.md)
 
-## 这个项目是什么
+## 下载
 
-一个自包含的图形化工具，把光遇游戏数据导出成开放格式：地图与模型转 Wavefront
-OBJ、纹理转 PNG、音频转 WAV。**界面、地图→OBJ 导出引擎、`.bin`/`.mesh` 解析器、
-3D 预览、纹理管线、音频导出编排全部是 SkyVEx 原创代码**。地形解码器
-（`Sky_Bstbake.py`）、一个可选的备用后端（`meshes2obj_json.py`）以及
-`meshoptimizer` / `vgmstream` 二进制为第三方，**原样使用**，保留原作者署名与许可。
+| 版本 | 下载 | 运行要求 |
+| --- | --- | --- |
+| **2.0.0** | [Windows x64 便携包](https://github.com/LangHingA/SkyVEx/releases/download/v2.0.0/SkyVEx-2.0.0-windows-x64.zip) | 内含 .NET。扫描和部分地图导出需要 `PATH` 中有 Python。 |
+| **旧版 1.0.2** | [Windows 独立版 EXE](https://github.com/LangHingA/SkyVEx/releases/download/v1.0.2/SkyVEx.exe) | 无需另装 Python。 |
 
-功能：
+[2.0.0 发布说明](https://github.com/LangHingA/SkyVEx/releases/tag/v2.0.0)
 
-- **一键扫描游戏目录** — 选择游戏安装路径，自动识别所有地图和 Mesh 文件
-- **APK 提取** — 直接打开光遇 APK 安装包，无需 PC 端游戏即可提取资源
-- **分页资源浏览** — 四个标签页（地形 / 模型库 / 图片资源 / 音频），按场景分组的地图树、按前缀分组的 4000+ 独立模型、KTX 纹理图库、可展开到各段的 FMOD 音频 bank
-- **3D 预览** — 实时 OpenGL 预览，支持地形顶点着色（材质混合 + AO）和顶部柔光；点击任意地图或模型即可预览
-- **2D 图片预览** — 在图片资源标签页点击任意 KTX 纹理即可解码预览（BC1/BC3/BC4/BC5/BC6H/BC7）
-- **音频试听与导出** — 在音频标签页展开 bank、点击某段即可试听（再点暂停）；一键把 FMOD `.streams.bank` 音乐/音效批量导出为 WAV（内置 vgmstream 解码）
-- **按材质分组地形导出** — 地形 OBJ 按材质 ID 拆分，共享材质表（MTL），可直接在 Blender 中分配材质
-- **独立模型导出** — 浏览并批量导出单个 `.mesh` 模型（道具、角色、物件）为 OBJ，不限于地形地图
-- **标记类名扫描** — 从 `.bin` 文件扫描标记类名，自由勾选要导出的标记类型
-- **纹理提取** — KTX → PNG，按格式分别解码（BC1/BC3/BC4/BC5/BC6H/BC7），OBJ 内 UV 映射，MTL 内 `map_Kd` 材质引用
-- **可插拔后端系统** — 运行时切换原生 / 纯 Python 解析器
-- **高 DPI 适配** — 高分屏 / 缩放显示下界面清晰不模糊
-- **光遇风格暗色主题** — 深蓝配色，还原游戏视觉风格
+也可以通过 npm 安装桌面版，运行以下命令启动。
 
-> **来源标注：** 每个源文件顶部都写有归属头，说明它由谁编写、来自哪个仓库、
-> 什么许可。第三方许可见 [NOTICE](./NOTICE)。
-
-## 截图
-
-| 地形 + 3D 预览 | 模型库 |
-|----------------|--------|
-| ![地形](./docs/ui-terrain.png) | ![模型](./docs/ui-models.png) |
-
-| 图片预览 | 音频标签 |
-|----------|----------|
-| ![纹理](./docs/ui-textures.png) | ![音频](./docs/ui-audio.png) |
-
-## 安装
-
-**通过 npm（Windows，最省事）：**
-
-```bash
-npm install -g skyvex
+```sh
+npm install -g skyvex@2.0.0
 skyvex
 ```
 
-会拉取独立版 GUI（无需 Python），并注册 `skyvex` 终端命令。国内建议加淘宝镜像加速：
-`npm install -g skyvex --registry https://registry.npmmirror.com`
+## SkyVEx 2.0.0
 
-**或直接下 exe：** 从 [最新 Release](https://github.com/LangHingA/SkyVEx/releases/latest)
-下载 `SkyVEx.exe` 双击运行。
+SkyVEx 可以浏览本地《光·遇》资源，将地图和模型导出为 OBJ，将 KTX 贴图导出为 PNG，将 FMOD 流式音频导出为 WAV。
 
-**或从源码运行：** 见下方 [依赖](#依赖)。
+- 扫描游戏资源目录，或打开含有受支持资源的 APK／ZIP。
+- 按地形、模型、贴图和音频查看资源，支持搜索、多选导出和整组导出。
+- 导出前可旋转查看 3D 模型、预览贴图或试听音频。
+- 扫描关卡标记类名，逐类选择需要导出的标记。
+- 在内置 C# 和外部 Python 解析组件之间切换，在设置页测试所选解析器，并查看控制台结果。
 
-## 依赖
+### 界面预览
 
-Python 3.8+
+| 地形预览 | 模型预览 |
+| --- | --- |
+| [![地形预览](./docs/v2/terrain.png)](./docs/v2/terrain.png) | [![模型预览](./docs/v2/models.png)](./docs/v2/models.png) |
+
+| 贴图预览 | 音频试听 |
+| --- | --- |
+| [![贴图预览](./docs/v2/textures.png)](./docs/v2/textures.png) | [![音频试听](./docs/v2/audio.png)](./docs/v2/audio.png) |
+
+| C# 内置解析器 | Python 外部模块 |
+| --- | --- |
+| [![C# 内置解析器](./docs/v2/settings-csharp.png)](./docs/v2/settings-csharp.png) | [![Python 外部模块](./docs/v2/settings-python.png)](./docs/v2/settings-python.png) |
+
+### 快速开始
+
+1. 完整解压便携包，运行文件夹中的 `SkyVEx.Desktop.exe`。
+2. 选择游戏或资源目录后点击「扫描」，也可以通过「APK / ZIP」选择压缩包。
+3. 点击名称预览，勾选要导出的资源。确认右侧的待导出数量，选择导出目录并点击「导出」。再次启动时会恢复游戏目录和导出目录。
+
+### 批量选择
+
+- 滚动时，当前分组固定在列表顶部。点击组名可折叠，右侧复选框切换整组，包含被搜索隐藏的资源。「全选 / 全不选」只作用于当前分类和筛选条件下的结果。
+- **Ctrl** 点选，**Shift** 连选，**Ctrl + Shift** 追加范围。切换分类后保留勾选，导出时会处理所有已勾选的资源。
+
+### 语言和环境
+
+首次启动跟随系统语言。点击右上角星星，在指令控制台输入 `/lg cn` 或 `/lg en` 切换并保存语言，也可用 `/language Chinese` 或 `/language English`。输入 `help` 查看命令。
+
+本版用 Python 3.12 进行了验证。软件会自动从系统 `PATH` 查找 Python。如果在 Python 模式下使用旧版地形或贴图解码器，可以按需安装以下依赖：
 
 ```bash
-pip install -r tool/scripts/requirements.txt
-# lz4  Pillow  texture2ddecoder  PyOpenGL
+python -m pip install lz4 Pillow texture2ddecoder
 ```
 
-- `lz4` — 地形（LOD0）解压**必需**。
-- `Pillow` + `texture2ddecoder` — 纹理（KTX→PNG）导出和 2D 图片预览需要。
-- `PyOpenGL` — 3D 预览面板需要（`PyOpenGL_accelerate` 可选）。
+### 解析模块
 
-用于精细地形的 `meshoptimizer` 原生解码库已**预编译随附**于
-`tool/scripts/_meshopt/lib/meshoptimizer.dll`（由
-[zeux/meshoptimizer](https://github.com/zeux/meshoptimizer)(MIT) 官方源码自行
-编译），**不是** pip 依赖。
+点击右上角星星打开设置。「C#」模式提供内置解析器。「Python」模式可以管理外部脚本。可浏览选择模块目录，或把可信且兼容的 `.py` 组件和依赖放进可执行文件旁的 `tool/scripts`，然后刷新、选择并测试模块。
 
-音频导出/试听通过内置的 **vgmstream** CLI 解码（`tool/scripts/_vgmstream/`，仅
-Windows），同样不是 pip 依赖；试听播放用标准库 `winsound`。
+有些 `Objects.level.bin` 只包含物体摆放和程序化地形参数。遇到这类文件时，软件会根据现有数据预览引用模型、标记位置或近似地形体积。
 
-## 使用方法
+## 旧版 1.0.2
 
-### GUI（推荐）
-
-**Windows：** 双击项目根目录的 `SkyVEx.exe` 即可启动。
-
-或通过命令行运行：
+旧版仍可从[1.0.2 发布页](https://github.com/LangHingA/SkyVEx/releases/tag/v1.0.2) 下载，也可以通过 npm 安装：
 
 ```bash
-cd tool/scripts
-python gui.py
+npm install -g skyvex@1.0.2
+skyvex
 ```
 
-1. **浏览** 选择游戏安装目录，点击 **扫描** — 或点击 **APK** 直接打开 APK 安装包
-2. 通过标签页浏览资源：**地形** 查看地图、**模型库** 查看独立模型、**图片资源** 查看 KTX 纹理
-3. 勾选 **3D 预览** 实时查看任意地图或模型的 OpenGL 渲染效果；点击图片可查看 2D 预览
-4. 点击 **扫描标记类名** 发现标记类型，按需开关标记、纹理导出，设置输出目录
-5. 点击 **开始导出** — 同时导出选中的地图和独立模型
+如需从源码运行旧版 GUI，请使用 Python 3.8+，先安装 `tool/scripts/requirements.txt` 中的依赖，再运行 `python tool/scripts/gui.py`。
 
-### 命令行
+### 旧版截图
+
+| 地形 + 3D 预览 | 模型库 |
+| --- | --- |
+| ![地形](./docs/ui-terrain.png) | ![模型](./docs/ui-models.png) |
+
+| 图片预览 | 音频标签 |
+| --- | --- |
+| ![纹理](./docs/ui-textures.png) | ![音频](./docs/ui-audio.png) |
+
+## 开发工具命令
 
 ```bash
 cd tool/scripts
@@ -108,9 +102,11 @@ python bintojson.py Objects.level.bin                        # bin → json
 python Sky_Bstbake.py --unpack BstBaked.meshes --export-obj  # 仅地形（上游工具）
 ```
 
-地图/模型导出由 GUI 驱动；引擎在 `exporter.py`，由 `gui.py` 导入调用，不单独运行。
+完整地图和模型导出可在桌面版或旧版界面中操作。两者都调用 `exporter.py` 的场景导出流程。
 
 ## 文件结构
+
+`desktop/` 存放 Avalonia 界面和 C# 解析器，`tool/scripts/desktop_bridge.py` 连接桌面版与 Python 模块。
 
 ```
 SkyVEx.exe                         # Windows 启动器（由 SkyVEx.py 构建）
@@ -147,17 +143,20 @@ tool/scripts/
 `meshoptimizer.dll` 由 [zeux/meshoptimizer](https://github.com/zeux/meshoptimizer)
 (MIT) 官方源码编译。
 
-## OBJ 输出内容
+## 导出内容
 
 | 数据 | 说明 |
 |------|------|
 | 地形 | 地面网格按材质 ID 拆分，共享 MTL 材质表，顶点着色 + AO |
 | 模型（地图内） | 场景物体，已按实例应用变换矩阵，X/Z 轴翻转适配 Blender |
-| 模型（独立） | 单个 `.mesh` 文件导出至 `Meshes/` 子文件夹，含 UV |
+| 模型（独立） | 单个 `.mesh` 模型导出为 OBJ，包含 UV |
 | 标记 | 交互点位置的小八面体标记（可选），按类名着色 |
 | 纹理 | PNG 文件 + `map_Kd` 材质引用（可选） |
+| 音频 | 每个选中的音库条目导出为 WAV |
 
 ## 工作原理（格式详解）
+
+以下格式说明以原有 Python 实现为参考。桌面版中的 C# 解析器读取相同的资源格式。
 
 SkyVEx 读三类文件，全部从原始字节手工解析；下面的布局是通过分析还原、并对照公开
 参考（仅字节布局，不含任何第三方解析代码）交叉验证过的。
@@ -226,7 +225,22 @@ TGCL `.bin` 文件列出物体实例（含每实例变换）和交互标记。`b
 | `.meshes` LOD0 | `file_version ≥ 55` | 烘焙地形，带材质颜色 |
 | `.meshes` GEO0 | `0x3C` / `0x3D` | meshopt 几何，无颜色 |
 
-## 构建 exe
+## 从源码构建
+
+安装 .NET 9 SDK，在仓库根目录构建 Avalonia 桌面版：
+
+```bash
+dotnet build desktop/SkyVEx.Desktop.csproj -c Release
+```
+
+如需生成内含 .NET 运行时的 Windows x64 程序目录：
+
+```bash
+dotnet publish desktop/SkyVEx.Desktop.csproj -c Release -r win-x64 --self-contained true
+```
+
+### 构建旧版 EXE
+
 
 发布的 `SkyVEx.exe` 是**独立单文件包**（目标机器无需安装 Python），用
 [PyInstaller](https://pyinstaller.org/) 从 `SkyVEx.spec` 构建：
@@ -246,19 +260,21 @@ pyinstaller --noconfirm --clean SkyVEx.spec
 
 ## 常见问题
 
-| 问题 | 解决 |
-|------|------|
-| 缺少 `lz4` | `pip install lz4`（地形必需） |
-| 地形 0 顶点 | 确认 `_meshopt/lib/meshoptimizer.dll` 存在且已装 `lz4` |
-| 模型缺失 | 需从游戏资源包 `Data/Meshes/Bin` 提取 `.mesh` 文件 |
-| 纹理导出失败 | `pip install texture2ddecoder Pillow` |
-| 3D 预览不可用 | `pip install PyOpenGL` |
+| 问题 | 处理方法 |
+| --- | --- |
+| 桌面版找不到 Python | 在新终端运行 `python --version`。如果命令不可用，将 Python 加入 `PATH` 后重启 SkyVEx。 |
+| 外部解析器没有出现在列表里 | 切到 Python 模式，点「打开模块目录」确认脚本位置，再刷新列表。 |
+| 模块可以加载但预览失败 | 选择对应类型的资源后测试模块，结果可在设置页的指令控制台查看。 |
+| 扫描不到资源 | 选择含有 `.meshes`、`.mesh`、`.ktx` 或 `.streams.bank` 等资源的目录或压缩包。 |
+| Python 解码器缺依赖 | 按「快速开始」中的命令安装对应的地形或贴图解码依赖。 |
 
 ## 致谢
 
 - **GUI、导出引擎、`.bin`/`.mesh` 解析器、3D 预览、纹理管线、后端系统** — LANGHINGA（本项目原创代码）。
 - **地形解码器** `Sky_Bstbake.py` — checion (雨人) & Heriel (落秋)，[ThatSkyOldServer/SkyBstbake](https://github.com/ThatSkyOldServer/SkyBstbake) (MIT)。
 - **可选 `.meshes` 后端** `meshes2obj_json.py` — 县小威 (XiaoWei)，移植自 [that-sky-project](https://github.com/that-sky-project/that-sky-level) (LGPL-2.1)。
+- **C# 贴图解码库** [BCnEncoder.NET](https://github.com/Nominom/BCnEncoder.NET) — Nomi Lakkala。
+- **音频解码器** `vgmstream-cli` — [vgmstream](https://github.com/vgmstream/vgmstream)。
 - **原生解码库** `meshoptimizer.dll` — [Arseny Kapoulkine (zeux)](https://github.com/zeux/meshoptimizer) (MIT)。
 - **格式参考（公开字节布局，非代码）：** Miau — [Sky-.bin-reader](https://github.com/Miau0x1/Sky-.bin-reader)；kfhammond — [SkyModelViewer](https://github.com/kfhammond/SkyModelViewer)。
 
