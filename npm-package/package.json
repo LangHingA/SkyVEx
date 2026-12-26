@@ -1,6 +1,6 @@
 {
   "name": "skyvex",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "description": "SkyVEx — asset exporter GUI for Sky: Children of the Light (3D maps/models, textures, audio). Windows launcher installed via npm.",
   "bin": {
     "skyvex": "bin/skyvex.js"
@@ -10,7 +10,7 @@
   ],
   "files": [
     "bin/skyvex.js",
-    "bin/SkyVEx.exe",
+    "app/",
     "README.md"
   ],
   "keywords": [
@@ -32,5 +32,8 @@
   "license": "MIT",
   "engines": {
     "node": ">=14"
-  }
+  },
+  "cpu": [
+    "x64"
+  ]
 }
