@@ -20,9 +20,9 @@ internal static class MeshParser
     internal static Model Read(string path, bool includeRig = false)
     {
         var data = File.ReadAllBytes(path).AsSpan();
-        if (data.Length < 0x58) throw new InvalidDataException("模型文件头不完整");
+        if (data.Length < 0x58) throw new InvalidDataException(UiLanguage.Pick("模型文件头不完整", "Incomplete model header"));
         int version = I32(data, 0);
-        if (version is < 0x17 or > 0x20) throw new InvalidDataException($"不支持的模型格式版本：0x{version:X}");
+        if (version is < 0x17 or > 0x20) throw new InvalidDataException(UiLanguage.Pick($"不支持的模型格式版本：0x{version:X}", $"Unsupported model version: 0x{version:X}"));
         return version < 0x1e ? ReadLegacy(data, version) : ReadModern(data, version, includeRig);
     }
 
@@ -32,7 +32,7 @@ internal static class MeshParser
         if (version <= 0x19)
         {
             int flag = raw[..Math.Min(raw.Length, 256)].IndexOf((byte)1);
-            if (flag < 0) throw new InvalidDataException("未找到旧版模型顶点计数");
+            if (flag < 0) throw new InvalidDataException(UiLanguage.Pick("未找到旧版模型顶点计数", "Legacy vertex count not found"));
             vertexCountOffset = flag + 45;
             indexCountOffset = 0x75;
             vertexStart = 0x9d;
@@ -62,7 +62,7 @@ internal static class MeshParser
         bool compressed = I32(raw, header) != 0;
         int storedSize = I32(raw, header + 4), decodedSize = I32(raw, header + 8);
         if (storedSize <= 0 || decodedSize <= 0 || decodedSize > MaxPayloadBytes)
-            throw new InvalidDataException("模型压缩块大小无效");
+            throw new InvalidDataException(UiLanguage.Pick("模型压缩块大小无效", "Invalid compressed mesh block size"));
         var stored = raw.Slice(header + 12, storedSize);
         ReadOnlySpan<byte> data = compressed ? DecodeLz4(stored, decodedSize) : stored;
 
@@ -195,7 +195,7 @@ internal static class MeshParser
 
             int offset = U16(source, input);
             input += 2;
-            if (offset == 0 || offset > written) throw new InvalidDataException("LZ4 回溯偏移无效");
+            if (offset == 0 || offset > written) throw new InvalidDataException(UiLanguage.Pick("LZ4 回溯偏移无效", "Invalid LZ4 back reference"));
             int length = checked(ReadLz4Length(source, ref input, token & 15) + 4);
             var target = output.AsSpan(written, length);
             int prefix = Math.Min(offset, length);
@@ -210,7 +210,7 @@ internal static class MeshParser
         }
         if (written != outputSize)
         {
-            if (requireExactSize) throw new InvalidDataException("LZ4 解压大小不匹配");
+            if (requireExactSize) throw new InvalidDataException(UiLanguage.Pick("LZ4 解压大小不匹配", "LZ4 output size mismatch"));
             Array.Resize(ref output, written);
         }
         return output;

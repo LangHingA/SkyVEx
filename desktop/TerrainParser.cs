@@ -39,7 +39,7 @@ internal static class TerrainParser
         cancellation.ThrowIfCancellationRequested();
         byte[] data = File.ReadAllBytes(path);
         var header = new Cursor(data);
-        if (!header.Take(4).SequenceEqual("LVL0"u8)) throw new InvalidDataException("不是 LVL0 地形文件");
+        if (!header.Take(4).SequenceEqual("LVL0"u8)) throw new InvalidDataException(UiLanguage.Pick("不是 LVL0 地形文件", "Not an LVL0 terrain file"));
         int version = header.Count();
         int segments = geoOnly ? header.Count() : header.Take(4)[0];
         ReadOnlySpan<byte> lod = [], geo = [];

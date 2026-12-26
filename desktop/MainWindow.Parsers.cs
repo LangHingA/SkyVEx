@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     private static readonly string ParserSettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyVEx", "parser-modules.json");
-    private static readonly string ParserModuleDirectory = Path.Combine(AppContext.BaseDirectory, "tool", "scripts");
+    private string ParserModuleDirectory => _parserSettings.ModuleDirectory ?? Path.Combine(AppContext.BaseDirectory, "tool", "scripts");
     private ParserSettings _parserSettings = new();
     private BackendCatalog _pythonModules = new([], []);
     private string? _pythonExecutable;
@@ -17,7 +17,8 @@ public partial class MainWindow
 
     private sealed record ParserSettings(string? TerrainScript = null, string? ModelScript = null,
         string? TerrainSelected = null, string? ModelSelected = null, bool? UsePython = null,
-        string? NativeTerrainSelected = null);
+        string? NativeTerrainSelected = null, string? ModuleDirectory = null,
+        string? GameSource = null, string? ExportDirectory = null, bool SettingsHintShown = false, string? Language = null);
     private sealed record ParserTestResult(int? VertexCount, int? FaceCount);
 
     internal static string? FindPythonOnPath(string? path)
@@ -42,8 +43,9 @@ public partial class MainWindow
         return null;
     }
 
-    private void ReadParserSettings()
+    private bool ReadParserSettings()
     {
+        bool loaded = true;
         try
         {
             if (File.Exists(ParserSettingsPath))
@@ -51,7 +53,8 @@ public partial class MainWindow
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            Report("读取解析模块设置失败 · " + error.Message);
+            loaded = false;
+            Report(UiLanguage.Pick("读取设置失败 · ", "Could not read settings · ") + error.Message);
         }
         if (_parserSettings.UsePython == null)
         {
@@ -67,8 +70,12 @@ public partial class MainWindow
             };
         }
         _refreshing = true;
+        GamePath.Text = _parserSettings.GameSource ?? "";
+        ExportPath.Text = _parserSettings.ExportDirectory ?? "";
+        ParserDirectoryPath.Text = ParserModuleDirectory;
         ParserMode.SelectedIndex = UsePython ? 1 : 0;
         _refreshing = false;
+        return loaded;
     }
 
     private void SaveParserSelection()
@@ -82,16 +89,27 @@ public partial class MainWindow
                 ModelSelected = model ?? _parserSettings.ModelSelected
             }
             : _parserSettings with { NativeTerrainSelected = terrain ?? _parserSettings.NativeTerrainSelected };
+        SaveSettings();
+    }
+
+    private void SaveSettings()
+    {
+        var settings = _parserSettings with
+        {
+            GameSource = GamePath.Text?.Trim() ?? "",
+            ExportDirectory = ExportPath.Text?.Trim() ?? ""
+        };
         string temporary = ParserSettingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ParserSettingsPath)!);
-            File.WriteAllText(temporary, JsonSerializer.Serialize(_parserSettings));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(settings));
             File.Move(temporary, ParserSettingsPath, overwrite: true);
+            _parserSettings = settings;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Report("保存解析模块设置失败 · " + error.Message);
+            Report(UiLanguage.Pick("保存设置失败 · ", "Could not save settings · ") + error.Message);
             try { File.Delete(temporary); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -102,9 +120,15 @@ public partial class MainWindow
     {
         if (_refreshing || _busy || ParserMode.SelectedIndex < 0) return;
         _parserSettings = _parserSettings with { UsePython = ParserMode.SelectedIndex == 1 };
+        ClearAudio();
+        if (UsePython)
+        {
+            SaveSettings();
+            _job = RunJobAsync(LoadModulesAsync);
+            return;
+        }
         ApplyBackendMode();
         SaveParserSelection();
-        ClearAudio();
         _previewJob = ShowAssetAsync();
     }
 
@@ -112,11 +136,11 @@ public partial class MainWindow
     {
         BackendOption[] terrain = UsePython
             ? WithImportedParser(_pythonModules.Terrain, "terrain", _parserSettings.TerrainScript)
-            : [new(TerrainParser.BakedBackend, "内置 C# 烘焙地形解析器", TerrainParser.IsAvailable, "烘焙地形（C#）"),
-               new(TerrainParser.GeometryBackend, "内置 C# GEO0 网格解析器", TerrainParser.IsAvailable, "GEO0 几何（C#）")];
+            : [new(TerrainParser.BakedBackend, UiLanguage.Pick("内置 C# 烘焙地形解析器", "Built-in C# baked terrain parser"), TerrainParser.IsAvailable, UiLanguage.Pick("烘焙地形（C#）", "Baked terrain (C#)")),
+               new(TerrainParser.GeometryBackend, UiLanguage.Pick("内置 C# GEO0 网格解析器", "Built-in C# GEO0 parser"), TerrainParser.IsAvailable, UiLanguage.Pick("GEO0 几何（C#）", "GEO0 mesh (C#)"))];
         BackendOption[] model = UsePython
             ? WithImportedParser(_pythonModules.Model, "model", _parserSettings.ModelScript)
-            : [new(MeshParser.BackendName, "内置 C# 模型解析器", true, "独立模型（C#）")];
+            : [new(MeshParser.BackendName, UiLanguage.Pick("内置 C# 模型解析器", "Built-in C# model parser"), true, UiLanguage.Pick("独立模型（C#）", "Model (C#)"))];
         _refreshing = true;
         TerrainBackend.ItemsSource = terrain;
         ModelBackend.ItemsSource = model;
@@ -129,12 +153,45 @@ public partial class MainWindow
         NativeParserHint.IsVisible = !UsePython;
         _refreshing = false;
         ModuleStatus.Text = string.Join(Environment.NewLine, terrain.Concat(model)
-            .Select(option => $"{option} · {option.Description}"));
+            .Select(option => $"{option} · {option.LocalDescription}"));
     }
 
     private static BackendOption[] WithImportedParser(BackendOption[] modules, string kind, string? script) =>
         script == null ? modules : [.. modules, new BackendOption(
             $"external-{kind}", script, File.Exists(script), Path.GetFileName(script))];
+
+    private async void BrowseParserDirectory(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            using var current = await StorageProvider.TryGetFolderFromPathAsync(ParserModuleDirectory);
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = UiLanguage.Pick("选择可信的 Python 解析模块目录", "Choose a trusted Python parser folder"),
+                SuggestedStartLocation = current
+            });
+            using var folder = folders.FirstOrDefault();
+            if (folder?.TryGetLocalPath() is not { } path) return;
+            _job = RunJobAsync(async cancellation =>
+            {
+                var previous = _parserSettings;
+                var modules = _pythonModules;
+                _parserSettings = previous with { ModuleDirectory = path };
+                try { await LoadModulesAsync(cancellation); }
+                catch
+                {
+                    _parserSettings = previous;
+                    _pythonModules = modules;
+                    ApplyBackendMode();
+                    throw;
+                }
+                ParserDirectoryPath.Text = path;
+                SaveParserSelection();
+                Report(UiLanguage.Pick($"已切换解析模块目录 · {path}", $"Changed parser folder · {path}"));
+            });
+        }
+        catch (Exception error) { Report(error.Message); }
+    }
 
     private async void OpenParserDirectory(object? sender, RoutedEventArgs e)
     {
@@ -142,7 +199,7 @@ public partial class MainWindow
         {
             var directory = Directory.CreateDirectory(ParserModuleDirectory);
             if (!await Launcher.LaunchDirectoryInfoAsync(directory))
-                throw new IOException($"无法打开解析模块目录 · {directory.FullName}");
+                throw new IOException(UiLanguage.Pick($"无法打开解析模块目录 · {directory.FullName}", $"Cannot open parser folder · {directory.FullName}"));
         }
         catch (Exception error) { Report(error.Message); }
     }
@@ -153,17 +210,17 @@ public partial class MainWindow
     private void StartParserTest(string kind, ComboBox picker) => _job = RunJobAsync(async cancellation =>
     {
         bool terrain = kind == "terrain";
-        string label = terrain ? "地形" : "模型";
+        string label = terrain ? UiLanguage.Pick("地形", "terrain") : UiLanguage.Pick("模型", "model");
         if (picker.SelectedItem is not BackendOption { Available: true } parser)
-            throw new InvalidOperationException($"请先选择可用的{label}解析模块");
+            throw new InvalidOperationException(UiLanguage.Pick($"请先选择可用的{label}解析模块", $"Choose an available {label} parser first"));
         string extension = terrain ? ".meshes" : ".mesh";
         bool Matches(ResourceAsset asset) => Path.GetExtension(asset.Path).Equals(extension, StringComparison.OrdinalIgnoreCase)
             && File.Exists(asset.Path);
         var sample = Assets.SelectedItems?.OfType<ResourceAsset>().FirstOrDefault(Matches)
             ?? _catalog.Items.FirstOrDefault(Matches);
         string title = $"{label} · {parser}";
-        Report(sample == null ? $"测试模块 · {title} · 检查入口与依赖"
-            : $"测试模块 · {title} · 样本 {sample.Name} ({sample.File})");
+        Report(sample == null ? UiLanguage.Pick($"测试模块 · {title} · 检查入口与依赖", $"Testing · {title} · checking entry point and dependencies")
+            : UiLanguage.Pick($"测试模块 · {title} · 样本 {sample.Name} ({sample.File})", $"Testing · {title} · sample {sample.Name} ({sample.File})"));
 
         ParserTestResult result = new(null, null);
         if (UsePython)
@@ -189,11 +246,11 @@ public partial class MainWindow
 
         cancellation.ThrowIfCancellationRequested();
         if (result is { VertexCount: > 0, FaceCount: > 0 })
-            Report($"样本解析通过 · {title} · {result.VertexCount:N0} 顶点，{result.FaceCount:N0} 面");
+            Report(UiLanguage.Pick($"样本解析通过 · {title} · {result.VertexCount:N0} 顶点，{result.FaceCount:N0} 面", $"Sample parsed · {title} · {result.VertexCount:N0} vertices, {result.FaceCount:N0} faces"));
         else if (sample == null)
-            Report($"模块加载检查通过 · {title} · 尚无对应样本，请先扫描游戏目录再测试实际解析");
+            Report(UiLanguage.Pick($"模块加载检查通过 · {title} · 尚无对应样本，请先扫描游戏目录再测试实际解析", $"Parser loaded · {title} · scan a game folder to test with a sample"));
         else
-            throw new InvalidDataException($"模块未从样本 {sample.File} 解析出网格");
+            throw new InvalidDataException(UiLanguage.Pick($"模块未从样本 {sample.File} 解析出网格", $"No mesh parsed from {sample.File}"));
     });
 
     private async void ImportTerrainParser(object? sender, RoutedEventArgs e) => await PickParserAsync("terrain");
@@ -205,8 +262,8 @@ public partial class MainWindow
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = kind == "terrain" ? "导入地形解析组件入口" : "导入模型解析组件入口",
-                FileTypeFilter = [new FilePickerFileType("Python 解析组件") { Patterns = ["*.py"] }]
+                Title = kind == "terrain" ? UiLanguage.Pick("导入地形解析组件入口", "Import terrain parser") : UiLanguage.Pick("导入模型解析组件入口", "Import model parser"),
+                FileTypeFilter = [new FilePickerFileType(UiLanguage.Pick("Python 解析组件", "Python parser")) { Patterns = ["*.py"] }]
             });
             if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
             _job = RunJobAsync(async cancellation =>
@@ -227,7 +284,7 @@ public partial class MainWindow
                     throw;
                 }
                 SaveParserSelection();
-                Status.Text = $"已启用解析组件 · {Path.GetFileName(path)}";
+                Status.Text = UiLanguage.Pick($"已启用解析组件 · {Path.GetFileName(path)}", $"Enabled parser · {Path.GetFileName(path)}");
                 Report(Status.Text);
             });
         }

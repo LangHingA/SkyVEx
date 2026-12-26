@@ -53,7 +53,7 @@ internal static class NativeMeshOperations
     {
         var model = MeshParser.Read(path);
         if (model.Vertices.Length == 0 || model.Faces.Length == 0)
-            throw new InvalidDataException("没有可导出的模型几何数据");
+            throw new InvalidDataException(UiLanguage.Pick("没有可导出的模型几何数据", "No mesh geometry to export"));
         return model;
     }
 
@@ -66,7 +66,7 @@ internal static class NativeMeshOperations
             MeshParser.Model model;
             try
             {
-                string path = JsonSerializer.Deserialize<string>(line) ?? throw new InvalidDataException("缺少模型路径");
+                string path = JsonSerializer.Deserialize<string>(line) ?? throw new InvalidDataException(UiLanguage.Pick("缺少模型路径", "Missing model path"));
                 model = ReadGeometry(path);
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or

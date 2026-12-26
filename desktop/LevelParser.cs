@@ -18,7 +18,7 @@ internal static class LevelParser
         using var stream = File.OpenRead(path);
         using var reader = new BinaryReader(stream, Encoding.UTF8);
         if (!reader.ReadBytes(4).AsSpan().SequenceEqual("TGCL"u8))
-            throw new InvalidDataException("不是 TGCL 关卡文件");
+            throw new InvalidDataException(UiLanguage.Pick("不是 TGCL 关卡文件", "Not a TGCL level"));
         uint version = reader.ReadUInt32();
         uint classCount = reader.ReadUInt32(), propertyCount = reader.ReadUInt32(), nodeCount = reader.ReadUInt32();
         reader.ReadUInt32();
@@ -68,7 +68,7 @@ internal static class LevelParser
         {
             if (names.TryGetValue(offset, out var value)) return value;
             stream.Position = (long)nameOffset + offset;
-            if (stream.Position >= stream.Length) throw new InvalidDataException("关卡名称偏移无效");
+            if (stream.Position >= stream.Length) throw new InvalidDataException(UiLanguage.Pick("关卡名称偏移无效", "Invalid level name offset"));
             return names[offset] = ReadString();
         }
 
@@ -83,12 +83,12 @@ internal static class LevelParser
         void CheckTable(uint offset, uint count, int stride)
         {
             if (offset + (long)count * stride > stream.Length)
-                throw new InvalidDataException("关卡表超出文件范围");
+                throw new InvalidDataException(UiLanguage.Pick("关卡表超出文件范围", "Level table exceeds file bounds"));
         }
 
         Dictionary<string, object?> ReadClass(uint index, int depth)
         {
-            if (depth >= 128) throw new InvalidDataException("关卡数据嵌套过深");
+            if (depth >= 128) throw new InvalidDataException(UiLanguage.Pick("关卡数据嵌套过深", "Level nesting is too deep"));
             var record = new Dictionary<string, object?>();
             if (index >= definitions.Length) return record;
             var definition = definitions[index];
@@ -176,10 +176,10 @@ internal static class LevelParser
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 failed++;
-                log($"[WARN] 标记扫描失败: {path ?? folder} · {error.Message}");
+                log(UiLanguage.Pick($"[WARN] 标记扫描失败: {path ?? folder} · {error.Message}", $"[WARN] Marker scan failed: {path ?? folder} · {error.Message}"));
             }
         }
-        if (scanned == 0 && failed > 0) throw new InvalidDataException("所有关卡定义均解析失败，详见指令控制台");
+        if (scanned == 0 && failed > 0) throw new InvalidDataException(UiLanguage.Pick("所有关卡定义均解析失败，详见指令控制台", "All level definitions failed to parse. See the console."));
         return new MarkerScanResult(classes.Order(StringComparer.OrdinalIgnoreCase).ThenBy(name => name, StringComparer.Ordinal).ToArray(), scanned, failed);
     }
 

@@ -12,7 +12,9 @@ public sealed class PreviewSurface : Control
 {
     private static readonly IBrush BackgroundBrush = Brush.Parse("#204D76");
     private static readonly Pen GridPen = new(Brush.Parse("#38B9E0FF"));
-    private double[][] _vertices = [];
+    private double _gridY;
+    private (double X, double Y, double Z)[] _vertices = [];
+    private (double X, double Y, double Depth)[] _projected = [];
     private int[][] _faces = [];
     private int[] _faceColors = [];
     private WriteableBitmap? _frame;
@@ -48,7 +50,13 @@ public sealed class PreviewSurface : Control
 
     public void Clear()
     {
+        _gridY = 0;
         _vertices = [];
+        _projected = [];
+        _frame?.Dispose();
+        _frame = null;
+        _pixels = [];
+        _depth = [];
         _faces = [];
         _faceColors = [];
         _renderedView = default;
@@ -62,22 +70,37 @@ public sealed class PreviewSurface : Control
         foreach (var vertex in mesh.Vertices)
         for (int axis = 0; axis < 3; axis++)
         {
-            if (!double.IsFinite(vertex[axis])) throw new InvalidDataException("模型包含无效坐标");
+            if (!double.IsFinite(vertex[axis])) throw new InvalidDataException(UiLanguage.Pick("模型包含无效坐标", "Invalid mesh coordinates"));
             minimum[axis] = Math.Min(minimum[axis], vertex[axis]);
             maximum[axis] = Math.Max(maximum[axis], vertex[axis]);
         }
         double extent = Math.Max(maximum[0] - minimum[0], Math.Max(maximum[1] - minimum[1], maximum[2] - minimum[2]));
-        if (extent <= 0) throw new InvalidDataException("模型范围为空");
-        _vertices = mesh.Vertices.Select(v => Enumerable.Range(0, 3)
-            .Select(axis => (v[axis] - (minimum[axis] + maximum[axis]) / 2) / extent * 3).ToArray()).ToArray();
-        _faces = mesh.Faces.Where(face => face.Length == 3 && face.All(index => index >= 0 && index < _vertices.Length)).ToArray();
-        _faceColors = mesh.Colors?.Length == _vertices.Length
-            ? _faces.Select(face =>
-            {
-                byte Channel(int channel) => (byte)Math.Clamp(face.Average(index => mesh.Colors[index][channel]) * 255, 0, 255);
-                return PackColor(Channel(0), Channel(1), Channel(2));
-            }).ToArray()
-            : [];
+        if (extent <= 0) throw new InvalidDataException(UiLanguage.Pick("模型范围为空", "Empty mesh bounds"));
+        var centerX = (minimum[0] + maximum[0]) / 2;
+        var centerY = (minimum[1] + maximum[1]) / 2;
+        var centerZ = (minimum[2] + maximum[2]) / 2;
+        double scale = 3 / extent;
+        _vertices = new (double, double, double)[mesh.Vertices.Length];
+        _projected = new (double, double, double)[_vertices.Length];
+        for (int i = 0; i < _vertices.Length; i++)
+        {
+            var v = mesh.Vertices[i];
+            _vertices[i] = ((v[0] - centerX) * scale, (v[1] - centerY) * scale, (v[2] - centerZ) * scale);
+        }
+        _faces = mesh.Faces.Where(f => f.Length == 3 && (uint)f[0] < _vertices.Length &&
+            (uint)f[1] < _vertices.Length && (uint)f[2] < _vertices.Length).ToArray();
+        _gridY = _faces.Length == 0 ? 0 : double.PositiveInfinity;
+        var colors = mesh.Colors;
+        _faceColors = colors?.Length == _vertices.Length ? new int[_faces.Length] : [];
+        for (int i = 0; i < _faces.Length; i++)
+        {
+            var face = _faces[i];
+            foreach (int index in face) _gridY = Math.Min(_gridY, _vertices[index].Y);
+            if (_faceColors.Length == 0) continue;
+            byte Channel(int c) => (byte)Math.Clamp(
+                (colors![face[0]][c] + colors[face[1]][c] + colors[face[2]][c]) / 3 * 255, 0, 255);
+            _faceColors[i] = PackColor(Channel(0), Channel(1), Channel(2));
+        }
         Reset();
     }
 
@@ -103,10 +126,21 @@ public sealed class PreviewSurface : Control
         using var clip = context.PushClip(new Rect(Bounds.Size));
         context.DrawRectangle(BackgroundBrush, null, new Rect(Bounds.Size));
         var view = CurrentView;
-        for (int i = -6; i <= 6; i++)
+        if (Math.Abs(view.Sp) < 1e-8)
         {
-            context.DrawLine(GridPen, view.Project(i, -1.55, -6).Position, view.Project(i, -1.55, 6).Position);
-            context.DrawLine(GridPen, view.Project(-6, -1.55, i).Position, view.Project(6, -1.55, i).Position);
+            // Edge-on, all grid lines collapse onto the same baseline.
+            double radius = 6 * (Math.Abs(view.Ca) + Math.Abs(view.Sa));
+            double y = view.Project(0, _gridY, 0).Position.Y;
+            context.DrawLine(GridPen, new Point(view.Center.X - radius * view.Unit, y),
+                new Point(view.Center.X + radius * view.Unit, y));
+        }
+        else
+        {
+            for (int i = -6; i <= 6; i++)
+            {
+                context.DrawLine(GridPen, view.Project(i, _gridY, -6).Position, view.Project(i, _gridY, 6).Position);
+                context.DrawLine(GridPen, view.Project(-6, _gridY, i).Position, view.Project(6, _gridY, i).Position);
+            }
         }
         if (_faces.Length == 0) return;
         double resolution = Math.Min(1, 1600 / Math.Max(width, height));
@@ -120,17 +154,19 @@ public sealed class PreviewSurface : Control
         }
         Array.Clear(_pixels);
         Array.Fill(_depth, float.NegativeInfinity);
-        var projected = _vertices.Select(vertex =>
+        double sx = pixelWidth / width, sy = pixelHeight / height;
+        for (int i = 0; i < _vertices.Length; i++)
         {
-            var (point, depth) = view.Project(vertex[0], vertex[1], vertex[2]);
-            return (X: point.X * pixelWidth / width, Y: point.Y * pixelHeight / height, Depth: depth);
-        }).ToArray();
+            var v = _vertices[i];
+            var (point, depth) = view.Project(v.X, v.Y, v.Z);
+            _projected[i] = (point.X * sx, point.Y * sy, depth);
+        }
         for (int index = 0; index < _faces.Length; index++)
         {
             var face = _faces[index];
-            var a = projected[face[0]];
-            var b = projected[face[1]];
-            var c = projected[face[2]];
+            var a = _projected[face[0]];
+            var b = _projected[face[1]];
+            var c = _projected[face[2]];
             double bx = b.X - a.X, by = b.Y - a.Y;
             double cx = c.X - a.X, cy = c.Y - a.Y;
             double area = bx * cy - by * cx;

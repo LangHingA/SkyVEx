@@ -25,13 +25,13 @@ internal static class AudioDecoder
     internal static async Task<string> DecodeAsync(ResourceAsset asset, string work, string filename,
         CancellationToken cancellation)
     {
-        if (!File.Exists(Executable)) throw new FileNotFoundException("找不到 vgmstream 音频解码器", Executable);
+        if (!File.Exists(Executable)) throw new FileNotFoundException(UiLanguage.Pick("找不到 vgmstream 音频解码器", "vgmstream decoder not found"), Executable);
         Directory.CreateDirectory(work);
         string output = Path.Combine(work, filename);
         var (exitCode, _) = await RunAsync(
             ["-s", asset.Subsong.ToString(CultureInfo.InvariantCulture), "-o", output, asset.Path], cancellation);
         if (exitCode != 0 || !File.Exists(output) || new FileInfo(output).Length == 0)
-            throw new InvalidDataException("音频解码失败");
+            throw new InvalidDataException(UiLanguage.Pick("音频解码失败", "Audio decoding failed"));
         return output;
     }
 
@@ -54,7 +54,7 @@ internal static class AudioDecoder
         };
         foreach (string argument in arguments) start.ArgumentList.Add(argument);
         cancellation.ThrowIfCancellationRequested();
-        using var process = Process.Start(start) ?? throw new IOException("无法启动 vgmstream 解码器");
+        using var process = Process.Start(start) ?? throw new IOException(UiLanguage.Pick("无法启动 vgmstream 解码器", "Could not start vgmstream"));
         var output = process.StandardOutput.ReadToEndAsync();
         var errors = process.StandardError.ReadToEndAsync();
         try

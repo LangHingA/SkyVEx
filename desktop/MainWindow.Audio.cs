@@ -49,7 +49,7 @@ public partial class MainWindow
         _job = RunJobAsync(async cancellation =>
         {
             ClearAudio();
-            PreviewLabel.Text = "正在解码音频…";
+            PreviewLabel.Text = UiLanguage.Pick("正在解码音频…", "Decoding audio…");
             string work = Path.Combine(_tempRoot, "audio-" + Guid.NewGuid().ToString("N"));
             try
             {
@@ -163,7 +163,7 @@ public partial class MainWindow
         AudioSeek.IsEnabled = duration > 0;
         StopAudio.IsEnabled = _audioReader != null;
         bool playing = _audioPlayer?.PlaybackState == PlaybackState.Playing;
-        PlayAudio.Content = playing ? "暂停" : "播放";
+        PlayAudio.Content = playing ? UiLanguage.Pick("暂停", "Pause") : UiLanguage.Pick("播放", "Play");
         if (!playing) _audioClock.Stop();
         SetAudioTime(_audioSeconds, duration);
     }
@@ -200,7 +200,7 @@ public partial class MainWindow
     private void ReportAudioError(Exception error)
     {
         ClearAudio();
-        Status.Text = "试听失败 · " + error.Message;
+        Status.Text = UiLanguage.Pick("试听失败 · ", "Playback failed · ") + error.Message;
         Report(Status.Text);
     }
 }

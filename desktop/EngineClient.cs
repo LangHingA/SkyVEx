@@ -7,7 +7,15 @@ namespace SkyVEx.Desktop;
 public sealed record ResourceAsset(string Name, string File, string Path, int Category, int Subsong);
 public sealed record BackendOption(string Name, string Description, bool Available, string? DisplayName = null)
 {
-    public override string ToString() => $"{DisplayName ?? Name}{(Available ? "" : " · 不可用")}";
+    public string LocalDescription => UiLanguage.Code == "zh" ? Description : Name switch
+    {
+        "bstbake" => "Sky_Bstbake.py + lz4 (native dependency)",
+        "meshes2obj_json" => "meshes2obj_json.py (pure Python)",
+        "mesh_parser" => "mesh_parser.py (pure Python)",
+        _ => Description
+    };
+
+    public override string ToString() => $"{DisplayName ?? Name}{(Available ? "" : UiLanguage.Pick(" · 不可用", " · unavailable"))}";
 }
 public sealed record BackendCatalog(BackendOption[] Terrain, BackendOption[] Model);
 public sealed record ResourceCatalog(ResourceAsset[] Items, string[] MeshDirs, string[] ImageDirs,
@@ -49,7 +57,7 @@ public sealed class EngineClient
         start.ArgumentList.Add(bridge);
         using var process = new Process { StartInfo = start };
         cancellation.ThrowIfCancellationRequested();
-        if (!process.Start()) throw new IOException("无法启动 Python 解析进程");
+        if (!process.Start()) throw new IOException(UiLanguage.Pick("无法启动 Python 解析进程", "Could not start the Python parser"));
         using var registration = cancellation.Register(() =>
         {
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
@@ -66,8 +74,8 @@ public sealed class EngineClient
             string result = await output;
             string error = await errors;
             cancellation.ThrowIfCancellationRequested();
-            if (process.ExitCode != 0) throw new IOException(error.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "解析进程失败");
-            return JsonSerializer.Deserialize<T>(result, JsonOptions) ?? throw new IOException("解析进程没有返回结果");
+            if (process.ExitCode != 0) throw new IOException(error.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? UiLanguage.Pick("解析进程失败", "Parser process failed"));
+            return JsonSerializer.Deserialize<T>(result, JsonOptions) ?? throw new IOException(UiLanguage.Pick("解析进程没有返回结果", "Parser returned no result"));
         }
         finally
         {

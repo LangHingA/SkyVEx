@@ -12,6 +12,14 @@ import traceback
 from zipfile import ZipFile
 
 
+# The desktop bridge handles one request per process.
+_english = False
+
+
+def text(chinese, english):
+    return english if _english else chinese
+
+
 def modules(request):
     import backends
     from external_backends import discover_backends
@@ -35,7 +43,7 @@ def test_parser(request):
     kind = request["kind"]
     key = {"terrain": "terrainBackend", "model": "modelBackend"}[kind]
     if not request.get(key):
-        raise ValueError("未选择解析模块")
+        raise ValueError(text("未选择解析模块", "No parser selected"))
     engine(request, {key})
     registry = backends.get_meshes_backends if kind == "terrain" else backends.get_mesh_backends
     backend = registry()[request[key]]
@@ -47,9 +55,10 @@ def test_parser(request):
     else:
         vertices, _, faces = backend.parse_mesh_file(asset["path"])
     if not len(vertices) or not len(faces):
-        raise ValueError(f"模块未从样本 {asset['file']} 解析出网格")
+        raise ValueError(text(f"模块未从样本 {asset['file']} 解析出网格", f"No mesh parsed from {asset['file']}"))
     if any(len(face) != 3 or any(index < 0 or index >= len(vertices) for index in face) for face in faces):
-        raise ValueError(f"样本 {asset['file']} 的解析结果包含无效的网格索引")
+        raise ValueError(text(f"样本 {asset['file']} 的解析结果包含无效的网格索引",
+                              f"Invalid mesh indices in {asset['file']}"))
     return dict(vertexCount=len(vertices), faceCount=len(faces))
 
 
@@ -57,14 +66,14 @@ def run_parser(worker, *arguments):
     result = subprocess.run([worker, *arguments], capture_output=True,
                             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
     if result.returncode:
-        raise ValueError(result.stderr.decode("utf-8", "replace").strip() or "解析进程失败")
+        raise ValueError(result.stderr.decode("utf-8", "replace").strip() or text("解析进程失败", "Parser process failed"))
     return result.stdout
 
 
 def scan(request):
     root = Path(request["path"]).resolve(strict=True)
     if not root.is_dir():
-        raise ValueError("请选择有效的资源目录")
+        raise ValueError(text("请选择有效的资源目录", "Choose a valid asset folder"))
     candidates = [root / "data" / "assets", root / "assets", root]
     assets = next(p for p in candidates if p.is_dir())
     items = []
@@ -93,7 +102,7 @@ def scan(request):
                     items.append(dict(name=f"{name[:-13]} #{index:03d}", file=name,
                                       path=str(path), category=3, subsong=index))
                 if count == 0:
-                    print(f"无法读取音频条目: {path}", file=sys.stderr)
+                    print(text(f"无法读取音频条目: {path}", f"Cannot read audio entries: {path}"), file=sys.stderr)
             elif category is not None:
                 # A map is represented by its baked terrain, with its level beside it.
                 display = path.parent.name if name.lower() == "bstbaked.meshes" else path.stem
@@ -102,9 +111,10 @@ def scan(request):
     image_dirs = sorted({str(Path(a["path"]).parent) for a in items if a["category"] == 2})
     diagnostic = None
     if not items and not audio_banks:
-        diagnostic = (f"扫描了 {inspected_files} 个文件，未发现可提取的原始资源。"
-                      f"目录中有 {json_files} 个 JSON 文件。提取需要 .meshes、.mesh、.ktx 或 .streams.bank 原文件。")
-        print(f"扫描目录: {assets}\n{diagnostic}")
+        diagnostic = (text(f"扫描了 {inspected_files} 个文件，未发现可提取的原始资源。"
+                      f"目录中有 {json_files} 个 JSON 文件。提取需要 .meshes、.mesh、.ktx 或 .streams.bank 原文件。",
+                           f"Files scanned: {inspected_files} (JSON: {json_files}). No source assets found. Expected .meshes, .mesh, .ktx or .streams.bank files."))
+        print(text(f"扫描目录: {assets}\n{diagnostic}", f"Scan folder: {assets}\n{diagnostic}"))
     return dict(items=sorted(items, key=lambda a: (a["category"], a["path"], a["subsong"])),
                 meshDirs=mesh_dirs, imageDirs=image_dirs, diagnostic=diagnostic, root=str(assets),
                 audioBanks=sorted(audio_banks))
@@ -125,7 +135,7 @@ def engine(request, required):
             from external_backends import load_backend
             filename = request.get(kind + "Script")
             if not filename:
-                raise ValueError("请先在设置中导入解析脚本")
+                raise ValueError(text("请先在设置中导入解析脚本", "Import a parser script in Settings first"))
             register(load_backend(filename, kind))
         elif name.startswith(f"external-{kind}:"):
             from external_backends import load_directory_backend
@@ -143,14 +153,14 @@ def engine(request, required):
                     return data["vertices"], data["faces"], data["colors"], data["materials"]
 
             backend = NativeTerrainBackend()
-            backend.name, backend.description, backend.worker = name, "SkyVEx C# 地形解析器", request["parserWorker"]
+            backend.name, backend.description, backend.worker = name, text("SkyVEx C# 地形解析器", "SkyVEx C# terrain parser"), request["parserWorker"]
             register(backend)
         elif kind == "model" and name == "mesh_parser_csharp":
             from native_mesh_backend import NativeMeshBackend
             register(request["_sessions"].enter_context(NativeMeshBackend(request["meshWorker"])))
         available = registry()
         if name not in available or not available[name].is_available():
-            raise ValueError(f"解析模块不可用: {name}")
+            raise ValueError(text(f"解析模块不可用: {name}", f"Parser unavailable: {name}"))
     exporter._init_backends(request.get("terrainBackend"), request.get("modelBackend"))
     return exporter
 
@@ -173,24 +183,28 @@ def scan_archive(request):
                     or any(":" in part or part.endswith((" ", ".")) or PureWindowsPath(part).is_reserved()
                            for part in path.parts)
                     or stat.S_ISLNK(entry.external_attr >> 16)):
-                raise ValueError(f"压缩包中存在不安全的资源路径: {entry.filename!r}")
+                raise ValueError(text(f"压缩包中存在不安全的资源路径: {entry.filename!r}",
+                                      f"Unsafe archive path: {entry.filename!r}"))
             key = path.as_posix().casefold()
             if key in seen:
-                raise ValueError(f"压缩包中有重复资源路径: {entry.filename!r}")
+                raise ValueError(text(f"压缩包中有重复资源路径: {entry.filename!r}",
+                                      f"Duplicate archive path: {entry.filename!r}"))
             seen.add(key)
             entries.append((entry, path))
         if not entries:
-            raise ValueError("压缩包内没有可识别的模型、地形、关卡定义、纹理或音频文件")
+            raise ValueError(text("压缩包内没有可识别的模型、地形、关卡定义、纹理或音频文件", "No supported assets found in this archive"))
         if sum(entry.file_size for entry, _ in entries) > shutil.disk_usage(destination).free:
-            raise OSError("临时目录所在磁盘空间不足，无法解包资源")
-        print(f"从 {source.name} 解包 {len(entries)} 个资源文件…")
+            raise OSError(text("临时目录所在磁盘空间不足，无法解包资源", "Insufficient space to extract assets"))
+        print(text(f"从 {source.name} 解包 {len(entries)} 个资源文件…",
+                   f"Extracting {len(entries)} assets from {source.name}…"))
         for index, (entry, path) in enumerate(entries, 1):
             output = destination.joinpath(*path.parts)
             output.parent.mkdir(parents=True, exist_ok=True)
             with archive.open(entry) as original, output.open("xb") as extracted:
                 shutil.copyfileobj(original, extracted, 1024 * 1024)
             if index % 256 == 0 or index == len(entries):
-                print(f"已解包 {index}/{len(entries)} 个资源文件")
+                print(text(f"已解包 {index}/{len(entries)} 个资源文件",
+                           f"Extracted {index}/{len(entries)} assets"))
     catalog = scan({"path": str(destination), "nativeAudio": request.get("nativeAudio")})
     if not catalog["items"] and not catalog["audioBanks"]:
         raise ValueError(catalog["diagnostic"])
@@ -215,9 +229,10 @@ def scan_marker_classes(request):
             scanned += 1
         except Exception as error:
             failed += 1
-            print(f"[WARN] 标记扫描失败: {level} · {error}")
+            print(text(f"[WARN] 标记扫描失败: {level} · {error}",
+                       f"[WARN] Marker scan failed: {level} · {error}"))
     if not scanned and failed:
-        raise ValueError("所有关卡定义均解析失败，详见输出日志")
+        raise ValueError(text("所有关卡定义均解析失败，详见输出日志", "All levels failed to parse. See the console."))
     return dict(classes=sorted(classes, key=str.casefold), scanned=scanned, failed=failed)
 
 
@@ -279,15 +294,16 @@ def scene_geometry(request):
                 triangles.extend(((a, b, a + segments), (b, b + segments, a + segments)))
         for matrix in blob_matrices:
             add_geometry(exp.transform_vertices(points, matrix), triangles)
-        note = f"{len(blob_matrices)} 个地形体积（近似预览）"
+        note = text(f"{len(blob_matrices)} 个地形体积（近似预览）",
+                    f"{len(blob_matrices)} terrain volumes (approximation)")
     elif faces:
-        note = "场景模型预览"
+        note = text("场景模型预览", "Scene model preview")
     else:
         for marker in markers:
             add_geometry(*exp.octahedron_marker(marker["x"], marker["y"], marker["z"]))
-        note = "场景标记预览"
+        note = text("场景标记预览", "Scene marker preview")
     if not faces:
-        raise ValueError("场景定义中没有可预览的模型、地形体积或标记")
+        raise ValueError(text("场景定义中没有可预览的模型、地形体积或标记", "No models, terrain volumes or markers to preview"))
     return vertices, faces, [], note
 
 
@@ -300,7 +316,7 @@ def geometry(request):
         vertices, _, faces = exp.parse_mesh_file(item["path"])
         colors = []
     if not vertices or not faces:
-        raise ValueError("解析结果为空，请检查文件格式和解析模块")
+        raise ValueError(text("解析结果为空，请检查文件格式和解析模块", "Empty result. Check the file format and parser."))
     return vertices, faces, colors
 
 
@@ -325,12 +341,14 @@ def preview(request):
         exp = engine(request, set())
         target = work / "preview.png"
         if not exp._decode_ktx(item["path"], str(target)):
-            raise ValueError("纹理解码失败，请检查 Pillow、texture2ddecoder 及 KTX 格式")
+            raise ValueError(text("纹理解码失败，请检查 Pillow、texture2ddecoder 及 KTX 格式",
+                                  "Texture decoding failed. Check Pillow, texture2ddecoder and the KTX format."))
         return dict(path=str(target), kind="image")
     import audio_export
     target = work / "preview.wav"
     if not audio_export.decode_subsong(item["path"], item["subsong"], str(target)):
-        raise ValueError("音频解码失败，请检查 vgmstream 及资源文件")
+        raise ValueError(text("音频解码失败，请检查 vgmstream 及资源文件",
+                              "Audio decoding failed. Check vgmstream and the source file."))
     return dict(path=str(target), kind="audio")
 
 
@@ -356,7 +374,8 @@ def export(request):
                     run_parser(worker, "--decode-texture", source, target)
                     return True
                 except (OSError, ValueError) as error:
-                    print(f"[WARN] 贴图解码失败: {source} · {error}")
+                    print(text(f"[WARN] 贴图解码失败: {source} · {error}",
+                               f"[WARN] Texture decoding failed: {source} · {error}"))
                     return False
             options["decode_texture"] = decode_texture
         mesh_dirs = request.get("meshDirs", [])
@@ -365,13 +384,15 @@ def export(request):
                                    image_dirs=request.get("imageDirs", []) if request.get("textures") else None,
                                    mesh_folders=mesh_dirs[1:], **options)
         if not ok or not any(log.get(key, 0) for key in ("terrain_tris", "models_instances", "markers_count")):
-            raise ValueError(log.get("error", "地图未产生可导出的几何数据"))
-        print(f"地图导出: {log.get('terrain_verts', 0)} 顶点, "
+            raise ValueError(log.get("error", text("地图未产生可导出的几何数据", "No map geometry to export")))
+        print(text(f"地图导出: {log.get('terrain_verts', 0)} 顶点, "
               f"{log.get('terrain_tris', 0)} 面, {log.get('models_instances', 0)} 个模型实例, "
-              f"{log.get('textures_count', 0)} 张纹理, {log.get('markers_count', 0)} 个标记")
+              f"{log.get('textures_count', 0)} 张纹理, {log.get('markers_count', 0)} 个标记",
+                   f"Map export: {log.get('terrain_verts', 0)} vertices, {log.get('terrain_tris', 0)} faces, {log.get('models_instances', 0)} instances, {log.get('textures_count', 0)} textures, {log.get('markers_count', 0)} markers"))
         if log.get("models_missing", 0) or log.get("models_empty", 0):
-            print(f"[WARN] 模型缺失 {log.get('models_missing', 0)} 个，"
-                  f"无法解析 {log.get('models_empty', 0)} 个")
+            print(text(f"[WARN] 模型缺失 {log.get('models_missing', 0)} 个，"
+                  f"无法解析 {log.get('models_empty', 0)} 个",
+                       f"[WARN] Missing models: {log.get('models_missing', 0)}, unparsed: {log.get('models_empty', 0)}"))
         if not request.get("materials", True):
             strip_materials(work)
     elif item["category"] < 2:
@@ -382,7 +403,7 @@ def export(request):
         else:
             vertices, uvs, faces = exp.parse_mesh_file(item["path"])
         if not vertices or not faces:
-            raise ValueError("没有可导出的模型几何数据")
+            raise ValueError(text("没有可导出的模型几何数据", "No mesh geometry to export"))
         scene = exp.ObjScene(name)
         scene.add_material("model", (.75, .73, .68))
         scene.add_object(name, "model", vertices, faces, uvs)
@@ -392,11 +413,11 @@ def export(request):
     elif item["category"] == 2:
         exp = engine(request, set())
         if not exp._decode_ktx(item["path"], str(work / f"{name}.png")):
-            raise ValueError("纹理解码失败")
+            raise ValueError(text("纹理解码失败", "Texture decoding failed"))
     else:
         import audio_export
         if not audio_export.decode_subsong(item["path"], item["subsong"], str(work / f"{name}.wav")):
-            raise ValueError("音频解码失败")
+            raise ValueError(text("音频解码失败", "Audio decoding failed"))
     return dict(files=[str(p.relative_to(work)) for p in work.rglob('*') if p.is_file()])
 
 
@@ -413,7 +434,9 @@ def strip_materials(folder):
 
 
 def main():
+    global _english
     request = json.load(sys.stdin)
+    _english = request.get("language") == "en"
     with contextlib.redirect_stdout(sys.stderr), contextlib.ExitStack() as sessions:
         request["_sessions"] = sessions
         result = {"modules": lambda: modules(request), "probeParser": lambda: probe_parser(request),

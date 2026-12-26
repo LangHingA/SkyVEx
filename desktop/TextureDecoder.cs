@@ -15,7 +15,7 @@ internal static class TextureDecoder
         using var reader = new BinaryReader(stream);
         ReadOnlySpan<byte> identifier = [0xAB, 0x4B, 0x54, 0x58, 0x20, 0x31, 0x31, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A];
         if (!reader.ReadBytes(12).AsSpan().SequenceEqual(identifier) || reader.ReadUInt32() != 0x04030201)
-            throw new InvalidDataException("需要小端 KTX 1 贴图");
+            throw new InvalidDataException(UiLanguage.Pick("需要小端 KTX 1 贴图", "Expected little-endian KTX 1"));
         stream.Position = 28;
         var format = reader.ReadUInt32() switch
         {
@@ -27,12 +27,12 @@ internal static class TextureDecoder
             0x8E8E => CompressionFormat.Bc6S,
             0x8E8F => CompressionFormat.Bc6U,
             0x8E8C or 0x8E8D => CompressionFormat.Bc7,
-            _ => throw new NotSupportedException("不支持该 KTX 压缩格式")
+            _ => throw new NotSupportedException(UiLanguage.Pick("不支持该 KTX 压缩格式", "Unsupported KTX compression"))
         };
         reader.ReadUInt32();
         int width = reader.ReadInt32(), height = reader.ReadInt32();
         if (width <= 0 || height <= 0 || (long)width * height > int.MaxValue / 4)
-            throw new InvalidDataException("KTX 贴图尺寸无效");
+            throw new InvalidDataException(UiLanguage.Pick("KTX 贴图尺寸无效", "Invalid KTX dimensions"));
         stream.Position = 60;
         long metadata = reader.ReadUInt32();
         stream.Position += (metadata + 3) & ~3L;
@@ -40,7 +40,7 @@ internal static class TextureDecoder
         int blockSize = format is CompressionFormat.Bc1 or CompressionFormat.Bc1WithAlpha or CompressionFormat.Bc4 ? 8 : 16;
         int length = checked((int)(((width + 3L) / 4) * ((height + 3L) / 4) * blockSize));
         if (imageSize < length || length > stream.Length - stream.Position)
-            throw new InvalidDataException("KTX 贴图数据不完整");
+            throw new InvalidDataException(UiLanguage.Pick("KTX 贴图数据不完整", "Incomplete KTX data"));
         byte[] compressed = reader.ReadBytes(length);
         cancellation.ThrowIfCancellationRequested();
         var decoder = new BcDecoder();
@@ -72,9 +72,9 @@ internal static class TextureDecoder
         cancellation.ThrowIfCancellationRequested();
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         IntPtr targetPixels = bitmap.GetPixels();
-        if (targetPixels == IntPtr.Zero) throw new IOException("无法分配贴图像素缓冲区");
+        if (targetPixels == IntPtr.Zero) throw new IOException(UiLanguage.Pick("无法分配贴图像素缓冲区", "Cannot allocate texture buffer"));
         Marshal.Copy(pixels, 0, targetPixels, pixels.Length);
-        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100) ?? throw new IOException("无法生成 PNG");
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100) ?? throw new IOException(UiLanguage.Pick("无法生成 PNG", "Cannot encode PNG"));
         using var target = File.Create(output);
         png.SaveTo(target);
     }

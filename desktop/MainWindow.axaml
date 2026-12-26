@@ -1,7 +1,7 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:SkyVEx.Desktop"
-        x:Class="SkyVEx.Desktop.MainWindow" Title="SkyVEx" Width="1120" Height="630"
+        x:Class="SkyVEx.Desktop.MainWindow" Title="SkyVEx" Icon="/Assets/SkyVEx.png" Width="1120" Height="630"
         MinWidth="760" MinHeight="440" UseLayoutRounding="False" Background="#15406A" Foreground="#F3F8FF">
   <Window.Resources>
     <StreamGeometry x:Key="SettingsStarGeometry">M0 30C16.57 30 30 16.57 30 0C30 16.57 43.43 30 60 30C43.43 30 30 43.43 30 60C30 43.43 16.57 30 0 30Z</StreamGeometry>
@@ -23,8 +23,11 @@
       <Setter Property="Height" Value="30"/>
       <Setter Property="Padding" Value="0"/>
       <Setter Property="Template">
-        <ControlTemplate><Border Background="Transparent"/></ControlTemplate>
+        <ControlTemplate><Border x:Name="ReferenceButtonFill" Background="Transparent"/></ControlTemplate>
       </Setter>
+    </Style>
+    <Style Selector="Button.reference:not(.category):pointerover /template/ Border#ReferenceButtonFill">
+      <Setter Property="Background" Value="#2485CEFF"/>
     </Style>
     <Style Selector="TextBox.reference">
       <Setter Property="Height" Value="30"/>
@@ -88,6 +91,10 @@
     <Viewbox Stretch="Uniform" VerticalAlignment="Top" Margin="-16.333333,0">
       <Canvas Width="1920" Height="88" ClipToBounds="True">
         <local:ReferenceArtwork Width="1920" Height="88" Section="Header" IsHitTestVisible="False"/>
+        <TextBlock Canvas.Left="210" Canvas.Top="19" FontSize="18" FontWeight="Bold" Foreground="#CCFFFFFF"
+                   Text="光遇资源可视化便捷导出"/>
+        <TextBlock Canvas.Left="210" Canvas.Top="42" FontSize="18" FontWeight="Bold" Foreground="#CCFFFFFF"
+                   Text="Convenient Visualization and Export of Sky: Children of the Light Assets"/>
         <Ellipse x:Name="StarGlow" Classes="settingsGlow" Canvas.Left="1832" Width="88" Height="88"
                  Opacity="0.16" IsHitTestVisible="False">
           <Ellipse.Fill>
@@ -99,7 +106,19 @@
             </RadialGradientBrush>
           </Ellipse.Fill>
         </Ellipse>
-        <Button x:Name="PageSwitch" Classes="pageSwitch" Canvas.Left="1846" Canvas.Top="14" Width="60" Height="60" Click="TogglePage" AutomationProperties.Name="打开设置" ToolTip.Tip="设置">
+        <StackPanel x:Name="SettingsHint" Orientation="Horizontal" Canvas.Left="1558" Canvas.Top="17" IsVisible="False">
+          <Border Background="#E1F4FF" CornerRadius="12" Width="250" Height="54" Padding="16,0,4,0">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{DynamicResource UiHint}" Foreground="#15406A" FontSize="{DynamicResource HintSize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" Classes="pageSwitch" Width="46" Height="46" VerticalAlignment="Center"
+                      Click="DismissSettingsHint" Cursor="Hand" AutomationProperties.Name="{DynamicResource UiCloseHint}">
+                <Path Data="M1,1 L17,17 M17,1 L1,17" Stroke="#235584" StrokeThickness="2.5"/>
+              </Button>
+            </Grid>
+          </Border>
+          <Path Data="M0,0 L14,11 L0,22 Z" Fill="#E1F4FF" VerticalAlignment="Center" Margin="-1,0,0,0"/>
+        </StackPanel>
+        <Button x:Name="PageSwitch" Classes="pageSwitch" Canvas.Left="1846" Canvas.Top="14" Width="60" Height="60" Click="TogglePage" AutomationProperties.Name="{DynamicResource UiOpenSettings}" ToolTip.Tip="{DynamicResource UiSettings}">
           <Grid x:Name="StarMark" Width="60" Height="60" IsHitTestVisible="False" RenderTransformOrigin="50%,50%">
             <Grid.RenderTransform>
               <RotateTransform Angle="0">
@@ -121,57 +140,100 @@
     </Viewbox>
     <LayoutTransformControl Grid.Row="1" x:Name="GameDirectory">
       <Grid Height="72">
-    <local:ReferenceArtwork Section="Game" IsHitTestVisible="False"/>
+    <local:ReferenceArtwork x:Name="GameArtwork" Section="Game" IsHitTestVisible="False"/>
     <Grid Margin="0,28,0,0" ColumnDefinitions="106,*,108,60,60" ColumnSpacing="14" VerticalAlignment="Top">
-      <TextBox Grid.Column="1" x:Name="GamePath" Classes="reference" AutomationProperties.Name="游戏目录"/>
+      <TextBox Grid.Column="1" x:Name="GamePath" Classes="reference" AutomationProperties.Name="{DynamicResource UiGame}"/>
       <Button Grid.Column="2" Content="APK / ZIP" Height="30" Padding="0" FontSize="18"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="#2B6293"
-              Foreground="White" Click="BrowseArchive" AutomationProperties.Name="打开 APK 或 ZIP"/>
-      <Button Grid.Column="3" Classes="reference" AutomationProperties.Name="浏览游戏目录" Click="BrowseGame"/>
-      <Button Grid.Column="4" Classes="reference" AutomationProperties.Name="扫描" Click="Scan"/>
+              Foreground="White" Click="BrowseArchive" AutomationProperties.Name="{DynamicResource UiOpenArchive}"/>
+      <Button Grid.Column="3" Classes="reference" AutomationProperties.Name="{DynamicResource UiBrowseGame}" Click="BrowseGame"/>
+      <Button Grid.Column="4" Classes="reference" AutomationProperties.Name="{DynamicResource UiScan}" Click="Scan"/>
     </Grid>
       </Grid>
     </LayoutTransformControl>
     <LayoutTransformControl Grid.Row="4" x:Name="ExportDirectory">
       <Grid Height="72">
-    <local:ReferenceArtwork Section="Export" IsHitTestVisible="False"/>
+    <local:ReferenceArtwork x:Name="ExportArtwork" Section="Export" IsHitTestVisible="False"/>
     <Grid Margin="0,14,0,0" ColumnDefinitions="106,*,108,60,60" ColumnSpacing="14" VerticalAlignment="Top">
-      <TextBox Grid.Column="1" x:Name="ExportPath" Classes="reference" AutomationProperties.Name="导出目录"/>
-      <Button Grid.Column="2" x:Name="OpenExportDirectoryButton" Content="打开目录" Height="30" Padding="0" FontSize="18"
+      <TextBox Grid.Column="1" x:Name="ExportPath" Classes="reference" AutomationProperties.Name="{DynamicResource UiOutput}"/>
+      <Button Grid.Column="2" x:Name="OpenExportDirectoryButton" Content="{DynamicResource UiOpenFolder}" Height="30" Padding="0" FontSize="{DynamicResource FolderButtonSize}"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="#2B6293"
-              Foreground="White" Click="OpenExportDirectory" AutomationProperties.Name="打开导出目录"/>
-      <Button Grid.Column="3" Classes="reference" AutomationProperties.Name="浏览导出目录" Click="BrowseExport"/>
-      <Button Grid.Column="4" Classes="reference" AutomationProperties.Name="导出" Click="Export"/>
+              Foreground="White" Click="OpenExportDirectory" AutomationProperties.Name="{DynamicResource UiOpenOutput}"/>
+      <Button Grid.Column="3" Classes="reference" AutomationProperties.Name="{DynamicResource UiBrowseOutput}" Click="BrowseExport"/>
+      <Button Grid.Column="4" Classes="reference" AutomationProperties.Name="{DynamicResource UiExport}" Click="Export"/>
     </Grid>
       </Grid>
     </LayoutTransformControl>
     <Grid Grid.Row="2" x:Name="WorkspaceLayout" SizeChanged="ResizeLibrary" ColumnDefinitions="175,*" ColumnSpacing="8.167">
       <LayoutTransformControl x:Name="LibraryScale" UseLayoutRounding="False" VerticalAlignment="Top" HorizontalAlignment="Left">
         <Grid x:Name="LibraryContent" Width="300">
-          <local:ReferenceArtwork x:Name="LibraryArtwork" Section="Library" IsHitTestVisible="False"/>
-          <Grid RowDefinitions="36,7,30,7,30,Auto,29,*" Margin="7,0">
-            <Grid Grid.Row="2" ColumnDefinitions="65,8,65,8,66,8,66">
-              <Button Classes="reference" Width="65" Tag="0" Click="ChooseCategory" AutomationProperties.Name="地形"/>
-              <Button Grid.Column="2" Classes="reference" Width="65" Tag="1" Click="ChooseCategory" AutomationProperties.Name="模型"/>
-              <Button Grid.Column="4" Classes="reference" Width="66" Tag="2" Click="ChooseCategory" AutomationProperties.Name="图片"/>
-              <Button Grid.Column="6" Classes="reference" Width="66" Tag="3" Click="ChooseCategory" AutomationProperties.Name="音频"/>
+          <local:ReferenceArtwork x:Name="LibraryArtwork" Section="Library" IsHitTestVisible="False">
+            <local:ReferenceArtwork.Transitions>
+              <Transitions>
+                <DoubleTransition Property="CategoryPosition" Duration="0:0:0.250" Easing="0.25,0.85,0.42,1.30"/>
+              </Transitions>
+            </local:ReferenceArtwork.Transitions>
+          </local:ReferenceArtwork>
+          <Grid RowDefinitions="36,7,38,7,Auto,Auto,29,*" Margin="7,0">
+            <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*">
+              <Button Grid.Column="0" Classes="reference category" Cursor="Hand" Height="38" Width="71.5" Tag="0" Click="ChooseCategory" AutomationProperties.Name="{DynamicResource UiTerrain}"/>
+              <Button Grid.Column="1" Classes="reference category" Cursor="Hand" Height="38" Width="71.5" Tag="1" Click="ChooseCategory" AutomationProperties.Name="{DynamicResource UiModels}"/>
+              <Button Grid.Column="2" Classes="reference category" Cursor="Hand" Height="38" Width="71.5" Tag="2" Click="ChooseCategory" AutomationProperties.Name="{DynamicResource UiTextures}"/>
+              <Button Grid.Column="3" Classes="reference category" Cursor="Hand" Height="38" Width="71.5" Tag="3" Click="ChooseCategory" AutomationProperties.Name="{DynamicResource UiAudio}"/>
             </Grid>
             <Grid Grid.Row="4" Background="#235584">
-              <TextBox x:Name="Search" Classes="reference" Background="Transparent" AutomationProperties.Name="搜索资源"/>
-              <TextBlock x:Name="SearchHint" Text="搜索资源" FontSize="18" FontWeight="SemiBold" Foreground="#8AB2D3" Margin="7,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+              <TextBox x:Name="Search" Classes="reference" Height="40" FontSize="20" Background="Transparent" AutomationProperties.Name="{DynamicResource UiSearch}"/>
+              <TextBlock x:Name="SearchHint" Text="{DynamicResource UiSearch}" FontSize="20" FontWeight="SemiBold" Foreground="#8AB2D3" Margin="8,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
             </Grid>
             <Grid Grid.Row="5" x:Name="GroupBar" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,7,0,0">
               <ComboBox x:Name="GroupPicker" Classes="settings" FontSize="18" Padding="7,3"
-                        MinHeight="38" AutomationProperties.Name="资源分组"/>
-              <Button Grid.Column="1" x:Name="ExportGroupButton" Classes="preview" Content="整组导出"
-                      Click="ExportGroup" FontSize="16" Padding="7,3" MinHeight="38"
-                      ToolTip.Tip="导出当前组的全部资源，包含搜索结果之外的条目"/>
+                        MinHeight="38" AutomationProperties.Name="{DynamicResource UiGroup}"/>
+              <Button Grid.Column="1" x:Name="ToggleAllButton" Classes="preview" Content="{DynamicResource UiSelectAll}"
+                      Click="ToggleAllAssets" FontSize="16" Padding="7,3" MinHeight="38" MinWidth="90"
+                      HorizontalContentAlignment="Center" ToolTip.Tip="{DynamicResource UiSelectTip}"/>
             </Grid>
             <Grid Grid.Row="6" ColumnDefinitions="*,Auto" Margin="7,0" VerticalAlignment="Center">
-              <TextBlock Text="资源列表" FontSize="18" FontWeight="SemiBold" Foreground="#D2E3F2"/>
+              <TextBlock Text="{DynamicResource UiList}" FontSize="18" FontWeight="SemiBold" Foreground="#D2E3F2"/>
               <TextBlock Grid.Column="1" x:Name="AssetCount" FontSize="18" Foreground="#8AB2D3"/>
             </Grid>
-            <ListBox Grid.Row="7" x:Name="Assets" SelectionMode="Multiple" Background="Transparent" BorderThickness="0" Padding="0" AutomationProperties.Name="资源列表">
+            <Grid.DataTemplates>
+              <DataTemplate DataType="{x:Type local:ResourceGroupHeader}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <Button Click="ToggleResourceGroup" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Background="#1A4976" Foreground="#E1F4FF" Padding="7,3" BorderThickness="0"
+                          Cursor="Hand" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                    <Grid ColumnDefinitions="22,*,Auto" ColumnSpacing="4">
+                      <TextBlock Text="{Binding Arrow}" FontSize="20" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                 FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Count}" Foreground="#BDE5FF" FontSize="17" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Button>
+                  <CheckBox Grid.Column="1" MinWidth="28" VerticalAlignment="Center" ToolTip.Tip="{DynamicResource UiGroupTip}"
+                            AutomationProperties.Name="{Binding Name}" DataContextChanged="SyncExportCheck"
+                            Loaded="ExportCheckLoaded" Click="ToggleExportCheck"/>
+                </Grid>
+              </DataTemplate>
+            </Grid.DataTemplates>
+            <ListBox Grid.Row="7" x:Name="Assets" ScrollViewer.AllowAutoHide="False" SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="0" AutomationProperties.Name="{DynamicResource UiList}">
+              <ListBox.Resources>
+                <SolidColorBrush x:Key="ScrollBarBackground">#235584</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver">#235584</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarTrackFill">#235584</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver">#235584</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarTrackStroke">Transparent</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarTrackStrokePointerOver">Transparent</SolidColorBrush>
+                <Color x:Key="ScrollBarThumbBackgroundColor">#93C8EF</Color>
+                <SolidColorBrush x:Key="ScrollBarForeground">#93C8EF</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarPanningThumbBackground">#93C8EF</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver">#BDE5FF</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarThumbFillPressed">#E1F4FF</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarButtonArrowForeground">#93C8EF</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarButtonArrowForegroundPointerOver">#BDE5FF</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarButtonArrowForegroundPressed">#E1F4FF</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarButtonBackgroundPointerOver">#316C9E</SolidColorBrush>
+                <SolidColorBrush x:Key="ScrollBarButtonBackgroundPressed">#3979AE</SolidColorBrush>
+              </ListBox.Resources>
               <ListBox.Styles>
                 <Style Selector="ListBoxItem">
                   <Setter Property="MinHeight" Value="49"/>
@@ -191,15 +253,29 @@
                   <Setter Property="Background" Value="#3979AE"/>
                 </Style>
               </ListBox.Styles>
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <StackPanel Spacing="2">
-                    <TextBlock Text="{Binding Name}" FontSize="20" Foreground="White" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding File}" FontSize="14" Foreground="#D2E3F2" TextTrimming="CharacterEllipsis"/>
-                  </StackPanel>
+              <ListBox.DataTemplates>
+                <DataTemplate DataType="{x:Type local:ResourceAsset}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Name}" FontSize="20" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding File}" FontSize="14" Foreground="#D2E3F2" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <CheckBox Grid.Column="1" MinWidth="28" VerticalAlignment="Center" ToolTip.Tip="{DynamicResource UiCheckTip}"
+                              AutomationProperties.Name="{Binding Name}" DataContextChanged="SyncExportCheck"
+                              Loaded="ExportCheckLoaded" Click="ToggleExportCheck"/>
+                  </Grid>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
+              </ListBox.DataTemplates>
             </ListBox>
+            <Grid Grid.Row="7" ClipToBounds="True">
+              <ContentControl x:Name="PinnedGroup" IsVisible="False" VerticalAlignment="Top" HorizontalAlignment="Left"
+                              Background="#235584" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                              MinHeight="49" Padding="7,5">
+                <ContentControl.RenderTransform>
+                  <TranslateTransform/>
+                </ContentControl.RenderTransform>
+              </ContentControl>
+            </Grid>
           </Grid>
           <ComboBox x:Name="Categories" IsVisible="False"/>
         </Grid>
@@ -207,47 +283,60 @@
 
       <Grid Grid.Column="1" x:Name="Workspace" ColumnDefinitions="*,179.083" ColumnSpacing="8.167">
       <Grid RowDefinitions="Auto,*" RowSpacing="9" Background="#2B6293">
-        <StackPanel Spacing="4" Margin="12,10,12,0">
-          <TextBlock x:Name="CategoryTitle" Foreground="#D2E3F2" FontSize="12"/>
-          <TextBlock x:Name="AssetTitle" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
-        </StackPanel>
+        <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="10" Margin="12,10,12,0">
+          <StackPanel Spacing="4">
+            <TextBlock x:Name="CategoryTitle" Foreground="#D2E3F2" FontSize="12"/>
+            <TextBlock x:Name="AssetTitle" FontSize="16" FontWeight="SemiBold" Foreground="White"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <TextBlock Text="{DynamicResource UiInfo}" TextAlignment="Right" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+            <TextBlock x:Name="AssetFile" TextAlignment="Right" Foreground="#D2E3F2" FontSize="11" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+          <Button Grid.Column="2" VerticalAlignment="Center" x:Name="CopyAssetPathButton" Classes="preview" Content="{DynamicResource UiCopy}" FontSize="11"
+                  MinHeight="24" Padding="6,2" Click="CopyAssetPath" IsVisible="False"/>
+        </Grid>
         <Grid Grid.Row="1">
           <local:PreviewSurface x:Name="Preview" Focusable="True"/>
           <Image x:Name="ImagePreview" IsVisible="False" Stretch="Uniform" Margin="12,40,12,36"/>
           <StackPanel x:Name="AudioPanel" IsVisible="False" MaxWidth="440" Margin="20,48,20,20" VerticalAlignment="Center" Spacing="10">
-            <Slider x:Name="AudioSeek" Minimum="0" Maximum="1" IsEnabled="False" ValueChanged="AudioSeekChanged" AutomationProperties.Name="播放进度"/>
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto,100" ColumnSpacing="8">
-              <Button x:Name="PlayAudio" Classes="preview" Content="播放" Click="ToggleAudio"/>
-              <Button Grid.Column="1" x:Name="StopAudio" Classes="preview" Content="停止" IsEnabled="False" Click="StopAudioPlayback"/>
+            <Slider x:Name="AudioSeek" Minimum="0" Maximum="1" IsEnabled="False" ValueChanged="AudioSeekChanged" AutomationProperties.Name="{DynamicResource UiSeek}"/>
+            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+              <Button x:Name="PlayAudio" Classes="preview" Content="{DynamicResource UiPlay}" Click="ToggleAudio"/>
+              <Button Grid.Column="1" x:Name="StopAudio" Classes="preview" Content="{DynamicResource UiStop}" IsEnabled="False" Click="StopAudioPlayback"/>
               <TextBlock Grid.Column="2" x:Name="AudioTime" Text="0:00 / 0:00" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="3" Text="音量" VerticalAlignment="Center"/>
-              <Slider Grid.Column="4" x:Name="AudioVolume" Minimum="0" Maximum="100" Value="70" ValueChanged="AudioVolumeChanged" AutomationProperties.Name="试听音量"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <TextBlock Text="{DynamicResource UiVolume}" VerticalAlignment="Center"/>
+              <Slider Grid.Column="1" x:Name="AudioVolume" Minimum="0" Maximum="100" Value="70" ValueChanged="AudioVolumeChanged" AutomationProperties.Name="{DynamicResource UiPreviewVolume}"/>
             </Grid>
           </StackPanel>
-          <TextBlock x:Name="PreviewLabel" Text="3D 视图" Foreground="White" FontSize="12" Margin="12,12" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"/>
-          <StackPanel x:Name="PreviewTools" Orientation="Horizontal" Spacing="6" Margin="12"
-                      VerticalAlignment="Top" HorizontalAlignment="Right">
-            <ToggleButton Classes="preview" Content="线框" IsCheckedChanged="ToggleWireframe"/>
-            <Button Classes="preview" Content="复位" Click="ResetPreview"/>
-          </StackPanel>
-          <TextBlock x:Name="PreviewHint" Text="中键旋转 · Shift＋中键平移 · 滚轮缩放 · 小键盘 1/3/7 切换视图，. 聚焦" Foreground="#D2E3F2" FontSize="12" Margin="12,12" VerticalAlignment="Bottom" TextWrapping="Wrap" IsHitTestVisible="False"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12" VerticalAlignment="Top">
+            <TextBlock x:Name="PreviewLabel" Text="{DynamicResource UiView}" Foreground="White" FontSize="12"
+                       VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2"
+                       TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+            <StackPanel Grid.Column="1" x:Name="PreviewTools" Orientation="Horizontal" Spacing="6">
+              <ToggleButton Classes="preview" Content="{DynamicResource UiWire}" IsCheckedChanged="ToggleWireframe"/>
+              <Button Classes="preview" Content="{DynamicResource UiReset}" Click="ResetPreview"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="PreviewHint" Text="{DynamicResource UiControls}" Foreground="#D2E3F2" FontSize="12" Margin="12,12" VerticalAlignment="Bottom" TextWrapping="Wrap" IsHitTestVisible="False"/>
         </Grid>
       </Grid>
-      <Border Grid.Column="1" x:Name="Inspector" AutomationProperties.Name="资源信息面板" Background="#2B6293" Padding="12">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <Border Grid.Column="1" x:Name="Inspector" AutomationProperties.Name="{DynamicResource UiInspector}" Background="#2B6293" Padding="12">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
         <StackPanel Spacing="8">
-          <TextBlock Text="资源信息" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
-          <TextBlock x:Name="AssetFile" Foreground="#D2E3F2" FontSize="11" TextWrapping="Wrap"/>
-          <Separator Margin="0,4" Background="#5785AC"/>
-          <TextBlock Text="导出设置" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+          <TextBlock Text="{DynamicResource UiOptions}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+          <TextBlock x:Name="ExportCount" Text="{DynamicResource UiCount}" Foreground="#BDE5FF" FontSize="11"
+                     ToolTip.Tip="{DynamicResource UiCountTip}"/>
           <TextBlock x:Name="ExportFormat" Foreground="#D2E3F2" FontSize="11"/>
           <StackPanel x:Name="ModelOptions">
-            <CheckBox x:Name="IncludeMaterial" Content="包含材质" FontSize="11" MinHeight="28" IsChecked="True"/>
-            <CheckBox x:Name="IncludeTexture" Content="包含纹理" FontSize="11" MinHeight="28"/>
-            <CheckBox x:Name="IncludeMarkers" Content="导出标记" FontSize="11" MinHeight="28"/>
+            <CheckBox x:Name="IncludeMaterial" Content="{DynamicResource UiMaterials}" FontSize="11" MinHeight="28" IsChecked="True"/>
+            <CheckBox x:Name="IncludeTexture" Content="{DynamicResource UiIncludeTextures}" FontSize="11" MinHeight="28"/>
+            <CheckBox x:Name="IncludeMarkers" Content="{DynamicResource UiMarkers}" FontSize="11" MinHeight="28"/>
             <StackPanel x:Name="MarkerOptions" IsVisible="False" Spacing="5">
-              <Button x:Name="ScanMarkers" Classes="preview" Content="扫描标记类名" Click="ScanMarkerClasses"/>
-              <Expander x:Name="MarkerPanel" Header="标记类名" IsVisible="False" HorizontalAlignment="Stretch">
+              <Button x:Name="ScanMarkers" Classes="preview" Content="{DynamicResource UiScanMarkers}" Click="ScanMarkerClasses"/>
+              <Expander x:Name="MarkerPanel" Header="{DynamicResource UiClasses}" IsVisible="False" HorizontalAlignment="Stretch">
                 <ItemsControl x:Name="MarkerList">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -259,9 +348,9 @@
               </Expander>
             </StackPanel>
           </StackPanel>
-          <TextBlock x:Name="Status" Text="正在检查解析模块…"
+          <TextBlock x:Name="Status" Text="{DynamicResource UiLoading}"
                      Foreground="#D2E3F2" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
-          <Button x:Name="CancelOperation" Content="取消操作" Classes="preview" IsVisible="False" Click="CancelJob"/>
+          <Button x:Name="CancelOperation" Content="{DynamicResource UiCancel}" Classes="preview" IsVisible="False" Click="CancelJob"/>
         </StackPanel>
         </ScrollViewer>
       </Border>
@@ -269,65 +358,70 @@
     </Grid>
     <Grid Grid.Row="1" Grid.RowSpan="4" x:Name="SettingsPage" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12" Margin="0,16.333333,0,16.333333">
       <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="设置" Foreground="White" FontSize="20" FontWeight="SemiBold"/>
-        <Button Grid.Column="1" Content="取消当前操作" Classes="preview" Click="CancelJob" IsVisible="{Binding IsVisible, ElementName=CancelOperation}"/>
+        <TextBlock Text="{DynamicResource UiSettings}" Foreground="White" FontSize="20" FontWeight="SemiBold"/>
+        <Button Grid.Column="1" Content="{DynamicResource UiCancelTask}" Classes="preview" Click="CancelJob" IsVisible="{Binding IsVisible, ElementName=CancelOperation}"/>
       </Grid>
       <Grid Grid.Row="1" ColumnDefinitions="280,*" ColumnSpacing="12">
         <Border Background="#2B6293" Padding="16">
           <ScrollViewer x:Name="ParserSettingsScroll" HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
-            <StackPanel Spacing="12" Margin="0,0,10,0">
-              <TextBlock Text="解析模块" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
-              <TextBlock Text="解析执行方式" Foreground="#D2E3F2" FontSize="12"/>
+            <StackPanel Spacing="10" Margin="0,0,6,0">
+              <TextBlock Text="{DynamicResource UiParsers}" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock Text="{DynamicResource UiMode}" Foreground="#D2E3F2" FontSize="12"/>
               <ComboBox x:Name="ParserMode" Classes="settings" SelectedIndex="0" SelectionChanged="ChangeParserMode"
-                        AutomationProperties.Name="解析执行方式">
-                <ComboBoxItem Content="C#（内置解析器）"/>
+                        AutomationProperties.Name="{DynamicResource UiMode}">
+                <ComboBoxItem Content="{DynamicResource UiNative}"/>
                 <ComboBoxItem Content="Python"/>
               </ComboBox>
-              <TextBlock x:Name="NativeParserHint" Text="地形和模型解析器随软件提供。切到 Python 可管理外部脚本。"
+              <TextBlock x:Name="NativeParserHint" Text="{DynamicResource UiNativeHint}"
                          Foreground="#D2E3F2" FontSize="11" TextWrapping="Wrap"/>
-              <TextBlock x:Name="PythonStatus" Text="正在从 PATH 检测 Python…" Foreground="#D2E3F2" FontSize="11" TextWrapping="Wrap"/>
-              <StackPanel x:Name="PythonModuleControls" IsVisible="False" Spacing="12">
-                <TextBlock Text="外部 Python 解析模块目录" Foreground="#D2E3F2" FontSize="12"/>
-                <TextBox x:Name="ParserDirectoryPath" IsReadOnly="True" TextWrapping="Wrap" Foreground="White"
-                         Background="#235584" AutomationProperties.Name="外部 Python 解析模块目录"/>
-                <TextBlock Text="将可信的 .py 组件放到此目录，刷新后在对应列表中选择。"
+              <TextBlock x:Name="PythonStatus" Text="{DynamicResource UiPythonCheck}" Foreground="#D2E3F2" FontSize="11" TextWrapping="Wrap"/>
+              <StackPanel x:Name="PythonModuleControls" IsVisible="False" Spacing="8">
+                <TextBlock Text="{DynamicResource UiFolder}" Foreground="#D2E3F2" FontSize="12"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <TextBox x:Name="ParserDirectoryPath" IsReadOnly="True" Foreground="White"
+                           ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                           Background="#235584" AutomationProperties.Name="{DynamicResource UiFolder}"/>
+                  <Button Grid.Column="1" x:Name="BrowseParserDirectoryButton" Classes="preview" Content="{DynamicResource UiBrowse}"
+                          Click="BrowseParserDirectory" VerticalAlignment="Stretch" AutomationProperties.Name="{DynamicResource UiChooseFolder}"/>
+                </Grid>
+                <TextBlock Text="{DynamicResource UiFolderHint}"
                            Foreground="#D2E3F2" FontSize="11" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button x:Name="OpenParserDirectoryButton" Content="打开模块目录" Classes="preview" Click="OpenParserDirectory"/>
-                  <Button x:Name="ReloadModules" Content="刷新模块" Classes="preview" Click="RefreshModules"/>
+                  <Button x:Name="OpenParserDirectoryButton" Content="{DynamicResource UiOpenModules}" Classes="preview" Click="OpenParserDirectory"/>
+                  <Button x:Name="ReloadModules" Content="{DynamicResource UiRefresh}" Classes="preview" Click="RefreshModules"/>
                 </StackPanel>
               </StackPanel>
-              <TextBlock Text="地形与关卡几何（.meshes）" Foreground="#D2E3F2" FontSize="12"/>
-              <ComboBox x:Name="TerrainBackend" Classes="settings" AutomationProperties.Name="地形解析模块"/>
+              <TextBlock Text="{DynamicResource UiTerrainTitle}" Foreground="#D2E3F2" FontSize="12"/>
+              <ComboBox x:Name="TerrainBackend" Classes="settings" AutomationProperties.Name="{DynamicResource UiTerrainModule}"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="TestTerrain" Content="测试所选模块" Classes="preview" Click="TestTerrainParser"
-                        AutomationProperties.Name="测试所选地形解析模块"/>
-                <Button x:Name="ImportTerrain" Content="导入脚本…" Classes="preview" Click="ImportTerrainParser"
-                        AutomationProperties.Name="导入地形解析脚本"/>
+                <Button x:Name="TestTerrain" Content="{DynamicResource UiTest}" Classes="preview" Click="TestTerrainParser"
+                        AutomationProperties.Name="{DynamicResource UiTestTerrain}"/>
+                <Button x:Name="ImportTerrain" Content="{DynamicResource UiImport}" Classes="preview" Click="ImportTerrainParser"
+                        AutomationProperties.Name="{DynamicResource UiImportTerrain}"/>
               </StackPanel>
-              <TextBlock Text="独立模型（.mesh）" Foreground="#D2E3F2" FontSize="12" Margin="0,4,0,0"/>
-              <ComboBox x:Name="ModelBackend" Classes="settings" AutomationProperties.Name="模型解析模块"/>
+              <TextBlock Text="{DynamicResource UiModelTitle}" Foreground="#D2E3F2" FontSize="12" Margin="0,4,0,0"/>
+              <ComboBox x:Name="ModelBackend" Classes="settings" AutomationProperties.Name="{DynamicResource UiModelModule}"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="TestModel" Content="测试所选模块" Classes="preview" Click="TestModelParser"
-                        AutomationProperties.Name="测试所选模型解析模块"/>
-                <Button x:Name="ImportModel" Content="导入脚本…" Classes="preview" Click="ImportModelParser"
-                        AutomationProperties.Name="导入模型解析脚本"/>
+                <Button x:Name="TestModel" Content="{DynamicResource UiTest}" Classes="preview" Click="TestModelParser"
+                        AutomationProperties.Name="{DynamicResource UiTestModel}"/>
+                <Button x:Name="ImportModel" Content="{DynamicResource UiImport}" Classes="preview" Click="ImportModelParser"
+                        AutomationProperties.Name="{DynamicResource UiImportModel}"/>
               </StackPanel>
-              <TextBlock x:Name="ModuleStatus" Text="正在检查依赖…" Foreground="#D2E3F2" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+              <TextBlock x:Name="ModuleStatus" Text="{DynamicResource UiDependencies}" Foreground="#D2E3F2" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
             </StackPanel>
           </ScrollViewer>
         </Border>
         <Border Grid.Column="1" Background="#2B6293" Padding="16">
           <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
-            <TextBlock Text="指令控制台" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
-            <TextBox Grid.Row="1" x:Name="Log" Text="就绪" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+            <TextBlock Text="{DynamicResource UiConsole}" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
+            <TextBox Grid.Row="1" x:Name="Log" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                      Background="#235584" Foreground="#D2E3F2" BorderThickness="0" Padding="12" FontSize="12"
-                     VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="输出日志"/>
+                     VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource UiLog}"/>
             <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBox x:Name="ConsoleCommand" Watermark="输入 help 查看可用指令" Background="#235584" Foreground="White"
-                       KeyDown="SubmitConsoleCommandOnEnter" AutomationProperties.Name="控制台指令"/>
-              <Button Grid.Column="1" Content="执行" Classes="preview" Click="SubmitConsoleCommand"/>
+              <TextBox x:Name="ConsoleCommand" Watermark="{DynamicResource UiHelp}" Background="#235584" Foreground="White"
+                       KeyDown="SubmitConsoleCommandOnEnter" AutomationProperties.Name="{DynamicResource UiCommand}"/>
+              <Button Grid.Column="1" Content="{DynamicResource UiRun}" Classes="preview" Click="SubmitConsoleCommand"/>
             </Grid>
           </Grid>
         </Border>

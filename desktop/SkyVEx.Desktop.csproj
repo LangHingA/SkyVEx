@@ -5,15 +5,18 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>SkyVEx.Desktop</AssemblyName>
-    <Version>2.0.0-beta</Version>
+    <Version>2.0.0</Version>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <ApplicationIcon>Assets/SkyVEx.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="../tool/scripts/**/*" Exclude="../tool/scripts/**/__pycache__/**">
+    <Content Include="../tool/scripts/**/*" Exclude="../tool/scripts/**/__pycache__/**;../tool/scripts/gui.py;../tool/scripts/preview3d.py">
       <Link>engine/%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
+    <AvaloniaResource Include="Assets/SkyVEx.png" />
     <EmbeddedResource Include="Reference.svg" LogicalName="SkyVEx.Reference.svg" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.9" />
